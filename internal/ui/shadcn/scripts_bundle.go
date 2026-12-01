@@ -2,4 +2,4 @@
 
 package shadcn
 
-const bundleSrc = "/static/js/shadcn-templ-870223c3e3307628.js"
+const bundleSrc = "/static/js/shadcn-templ-f11b42065b01064a.js"
