@@ -1,207 +1,161 @@
 # Gowatch
 
-[![Build](https://img.shields.io/github/actions/workflow/status/marcosalvi-01/gowatch/docker-build.yaml)](https://github.com/marcosalvi-01/gowatch/actions)
-[![Docker Image](https://img.shields.io/badge/docker-ghcr.io%2Fmarcosalvi--01%2Fgowatch-blue)](https://ghcr.io/marcosalvi-01/gowatch)
-[![Go Version](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat&logo=go)](https://golang.org/)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![Build](https://img.shields.io/github/actions/workflow/status/marcosalvi-01/gowatch/ci-build-and-push.yaml)](https://github.com/marcosalvi-01/gowatch/actions)
+[![Docker Image](https://img.shields.io/badge/docker-ghcr.io%2Fmarcosalvi--01%2Fgowatch-blue)](https://github.com/marcosalvi-01/gowatch/pkgs/container/gowatch)
+[![License: AGPL v3 or later](https://img.shields.io/badge/License-AGPLv3%2B-blue.svg)](LICENSE)
 
-A self-hosted web application for tracking movies you've watched, creating custom watchlists, and viewing detailed statistics. Built with Go and uses Seerr for movie and person metadata.
+I made Gowatch for myself to track movies and look at cool stats. It's also a project for learning HTMX, Templ, and Tailwind CSS. If you want to use it's cool too!
+
+It's self-hosted, stores data in SQLite, and uses [Seerr](https://github.com/seerr-team/seerr) for metadata, movie requests, and download status.
+
+![Watching activity with a calendar heatmap and monthly, yearly, and weekday charts](screenshots/stats-activity.png)
 
 ## Features
 
-- **Movie Tracking**: Log movies you've watched with dates, theater/home viewing options, and ratings
-- **Custom Lists**: Create and manage personalized movie lists (watchlists, favorites, etc.) with notes
-- **Movie Search**: Search movies and people through Seerr, with cast, crew, and genre info
-- **Detailed Movie Pages**: View comprehensive movie information including cast, genres, ratings, and watch history
-- **Statistics Dashboard**: Analyze your watching habits with charts, trends, and metrics (genre preferences, viewing times)
-- **User Management**: Multi-user support with admin panel, password reset, and session management
-- **Import/Export**: JSON-based data portability for watched movies and lists
-- **Responsive Design**: Modern, mobile-friendly interface built with Tailwind CSS
-- **HTMX Integration**: Fast, dynamic interactions without complex JavaScript
-
-## Architecture
-
-Gowatch follows a clean service-oriented architecture:
-
-- **Backend Services**: Movie, Watched, List, Auth, and Home services handle business logic with Seerr metadata
-- **Handler Organization**: Separate handlers for pages (full HTML), HTMX (dynamic updates), and API (JSON)
-- **Database**: SQLite with migrations, using sqlc for type-safe queries and caching
-- **Frontend**: Server-side rendering with Templ, enhanced by HTMX for interactivity
-- **Security**: Session-based authentication with bcrypt password hashing
-- **Self-Hosted Focus**: Designed for personal deployment with Docker and comprehensive configuration options
+- Watch history with dates, ratings, rewatches, and home/theater tracking.
+- Stats: activity calendars, watching trends, genres, ratings, and most-watched people.
+- Watchlist and custom lists.
+- Movie and person pages with personal activity, recommendations, and filterable filmographies.
+- Seerr requests and download status.
+- Separate user accounts and an admin panel.
 
 ## Screenshots
 
-### Search
+<details>
+<summary>Statistics: totals, people, genres, ratings, and more</summary>
 
-![Search](screenshots/search.png)
+![Watch totals, ratings, rewatches, streaks, and an activity calendar](screenshots/stats.png)
 
-### Movie Details
+![Most-watched movies, actors, directors, crew, and studios](screenshots/stats-people.png)
 
-![Movie Details](screenshots/movie.png)
-![Mark As Watched](screenshots/mark_as_watched.png)
+![Genre trends, languages, theater versus home watches, and release years](screenshots/stats-taste.png)
 
-### Lists
+![Rating distributions, monthly averages, and ratings by release decade](screenshots/stats-ratings.png)
 
-![Lists](screenshots/lists.png)
+![Watchlist age and runtime, movie budgets, and box-office returns](screenshots/stats-watchlist.png)
 
-### Statistics
+</details>
 
-![Statistics](screenshots/stats.png)
+<details>
+<summary>Watch history</summary>
 
-## Installation
+![Watched movies grouped by date](screenshots/watched.png)
 
-### Docker (Recommended)
+</details>
 
-1. Create a `.env` file with your Seerr URL and API key:
+<details>
+<summary>Movie details, personal activity, and recommendations</summary>
 
-   ```env
-   SEERR_BASE_URL=https://seerr.example.com
-   SEERR_API_KEY=your_seerr_api_key_here
-   ```
+![Alien with movie details, ratings, and personal watch activity](screenshots/movie.png)
 
-2. Run with Docker Compose:
-   ```bash
-   docker-compose up -d
-   ```
+![Personal activity for Alien, with watch counts, average rating, and expanded watch history](screenshots/movie-activity.png)
 
-The application will be available at `http://localhost:8080`.
+![Recommended and similar movies below Alien's cast, crew, and trailers](screenshots/movie-related.png)
 
-### Local Development
+</details>
 
-1. Ensure you have Go 1.27, [Task](https://taskfile.dev/docs/installation), and curl installed.
+<details>
+<summary>People, personal rankings, and filterable filmographies</summary>
 
-2. Clone the repository and install dependencies:
+![Ridley Scott's biography and personal details](screenshots/person.png)
 
-   ```bash
-   git clone https://github.com/yourusername/gowatch.git
-   cd gowatch
-   task setup
-   ```
+![Personal activity for Ridley Scott, with watch totals, director rankings, and expanded watch history](screenshots/person-activity.png)
 
-3. Create a `.env` file with your Seerr URL and API key:
+![Ridley Scott's filmography filtered to directing credits, with watch-status options](screenshots/person-filters.png)
 
-   ```env
-   SEERR_BASE_URL=https://seerr.example.com
-   SEERR_API_KEY=your_seerr_api_key_here
-   ```
+</details>
 
-4. Start the development server:
-   ```bash
-   task dev
-   ```
+<details>
+<summary>Custom lists</summary>
 
-The development proxy will be available at `http://localhost:7331`.
+![Alien Universe list with custom movie order and timeline notes](screenshots/lists.png)
 
-### CLI Installation
+</details>
 
-For CLI usage or direct binary installation:
+## Quick start
 
-1. Install the binary:
+Requires a [Seerr](https://github.com/seerr-team/seerr) instance for metadata, movie requests, and download status. Requests use the account and default profile of the user who created the API key.
 
-   ```bash
-   go install github.com/marcosalvi-01/gowatch@latest
-   ```
+`docker-compose.yaml`
 
-2. Run the server:
-   ```bash
-   gowatch start
-   ```
+```yaml
+services:
+  gowatch:
+    image: ghcr.io/marcosalvi-01/gowatch:latest
+    ports:
+      - "8080:8080"
+    env_file: .env
+    volumes:
+      - gowatch-data:/var/lib/gowatch
+    restart: unless-stopped
 
-The CLI supports YAML config files, environment variables, and command-line flags.
+volumes:
+  gowatch-data:
+```
 
-## Usage
+`.env`
 
-### Web Interface
+```env
+SEERR_BASE_URL=https://seerr.example.com # Your Seerr URL, reachable from the container
+SEERR_API_KEY=your_seerr_api_key        # API key from your Seerr instance
+```
 
-- **Home**: Overview dashboard with recent activity and quick stats
-- **Watched**: View movies grouped by watch date with theater/home indicators
-- **Search**: Find movies and people using Seerr metadata
-- **Movie Details**: Click any movie for full information, cast/crew, and personal watch history
-- **Lists**: Create and manage custom movie collections with notes
-- **Stats**: View comprehensive watching statistics including genre distribution, viewing trends, and actor/actress frequency
-
-### CLI Commands
-
-- `gowatch start [--port=8080] [--config=config.yaml]`: Start the web server
-- `gowatch version`: Display version information
+Web UI: `http://your-host:8080`. The first registered account becomes the admin.
 
 ## Configuration
 
-The application supports multiple configuration sources (in order of precedence):
+Set these in `.env` when using the Compose setup above:
 
-1. Command-line flags (for CLI usage)
-2. Environment variables
-3. YAML config file (default: `./config.yaml`)
-4. Default values
+| Variable                 | Default            | Purpose                                                    |
+| ------------------------ | ------------------ | ---------------------------------------------------------- |
+| `SEERR_BASE_URL`         | Required           | Seerr instance URL                                         |
+| `SEERR_API_KEY`          | Required           | Seerr API key                                              |
+| `DB_PATH`                | `/var/lib/gowatch` | Directory for the SQLite database and image cache          |
+| `DB_NAME`                | `db.db`            | Database filename                                          |
+| `PORT`                   | `8080`             | HTTP port inside the container                             |
+| `CACHE_TTL`              | `168h`             | Movie metadata cache lifetime                              |
+| `IMAGE_CACHE_TTL`        | `720h`             | Image cache lifetime                                       |
+| `IMAGE_CLEANUP_INTERVAL` | `48h`              | How often expired images are cleaned up                    |
+| `SESSION_EXPIRY`         | `24h`              | Login session lifetime                                     |
+| `HTTPS`                  | `false`            | Use secure session cookies; enable when serving over HTTPS |
 
-### Example YAML Config
+For an internet-facing deployment, put Gowatch behind an HTTPS reverse proxy and set `HTTPS=true`.
 
-```yaml
-port: "8080"
-db_path: "/var/lib/gowatch"
-db_name: "db.db"
-seerr_base_url: "https://seerr.example.com"
-seerr_api_key: "your_seerr_api_key_here"
-cache_ttl: "168h"
-session_expiry: "24h"
-shutdown_timeout: "30s"
-admin_default_password: "Welcome123!"
-```
-
-### Environment Variables
-
-- `PORT`: Server port (default: 8080)
-- `DB_PATH`: Database directory (default: /var/lib/gowatch)
-- `DB_NAME`: Database filename (default: db.db)
-- `CACHE_TTL`: Seerr movie metadata cache duration (default: 168h)
-- `SESSION_EXPIRY`: User session timeout (default: 24h)
-- `SEERR_BASE_URL`: Required Seerr instance URL
-- `SEERR_API_KEY`: Required Seerr API key
-
-Both Seerr values are required at startup. Restart GoWatch after changing either value.
+When running the binary directly, use environment variables or a YAML config file (`./config.yaml` by default, or `--config /path/to/config.yaml`). YAML keys are the lowercase versions of the variables above. Explicit CLI flags override environment variables, which override the config file and built-in defaults. The binary does not load `.env` itself.
 
 ## Development
 
-### Prerequisites
+Built with Go, Templ, HTMX, Tailwind CSS, and SQLite.
 
-- Go 1.27
-- [Task](https://taskfile.dev/docs/installation)
-- curl (for Tailwind standalone binary download)
-- A Seerr instance and API key
+Install Go 1.27, [Task](https://taskfile.dev/docs/installation), and curl. Make sure your Go binary directory (`$(go env GOPATH)/bin` by default) is on `PATH`.
 
-### Setup
+```bash
+git clone https://github.com/marcosalvi-01/gowatch.git
+cd gowatch
+task setup
+```
 
-1. Install dependencies:
+Create `.env` with your Seerr settings and a writable local data directory:
 
-   ```bash
-   task setup
-   ```
+```env
+SEERR_BASE_URL=https://seerr.example.com
+SEERR_API_KEY=your_seerr_api_key
+DB_PATH=./tmp/data
+```
 
-2. Start development server with hot reload:
-   ```bash
-   task dev
-   ```
+```bash
+task dev
+```
 
-### Build Commands
+Task loads `.env` automatically. Open the hot-reload proxy at [localhost:7331](http://localhost:7331); the application itself runs on [localhost:8080](http://localhost:8080).
 
-- `task build`: Build the application
-- `task check`: Run formatting, vet, lint, and tests
-- `task clean`: Clean build artifacts
-
-### Project Structure
-
-- `cmd/`: Cobra CLI commands and configuration
-- `db/`: Database layer with migrations, queries, and generated code
-- `internal/handlers/`: HTTP handlers (pages, HTMX, API)
-- `internal/services/`: Business logic layer
-- `internal/models/`: Data structures
-- `internal/middleware/`: HTTP middleware
-- `internal/routes/`: Router configuration
-- `internal/ui/`: Templ templates and components
-- `internal/server/`: Server startup logic
-- `logging/`: Structured logging utilities
+| Command      | Purpose                                     |
+| ------------ | ------------------------------------------- |
+| `task gen`   | Generate assets, SQL queries, and templates |
+| `task build` | Build the application to `tmp/gowatch`      |
+| `task test`  | Run tests                                   |
+| `task check` | Check formatting, vet, lint, and tests      |
 
 ## License
 
-This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.
+Gowatch is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE) (`AGPL-3.0-or-later`).
