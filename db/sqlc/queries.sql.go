@@ -3364,6 +3364,48 @@ func (q *Queries) GetWatchedJoinMovieByID(ctx context.Context, arg GetWatchedJoi
 	return items, nil
 }
 
+const getWatchedMovieGenres = `-- name: GetWatchedMovieGenres :many
+SELECT
+    DISTINCT genre_movie.movie_id,
+    genre.id,
+    genre.name
+FROM
+    watched
+    JOIN genre_movie ON genre_movie.movie_id = watched.movie_id
+    JOIN genre ON genre.id = genre_movie.genre_id
+WHERE
+    watched.user_id = ?
+`
+
+type GetWatchedMovieGenresRow struct {
+	MovieID int64
+	ID      int64
+	Name    string
+}
+
+func (q *Queries) GetWatchedMovieGenres(ctx context.Context, userID *int64) ([]GetWatchedMovieGenresRow, error) {
+	rows, err := q.db.QueryContext(ctx, getWatchedMovieGenres, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetWatchedMovieGenresRow
+	for rows.Next() {
+		var i GetWatchedMovieGenresRow
+		if err := rows.Scan(&i.MovieID, &i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getWatchedMoviesByPerson = `-- name: GetWatchedMoviesByPerson :many
 WITH person_roles AS (
     SELECT

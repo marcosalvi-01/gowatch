@@ -535,7 +535,7 @@ func homeRecentActivityCard(movies []models.WatchedMovieInDay) templ.Component {
 								SeerrMovieID: movie.MovieDetails.Movie.ID,
 							}
 							if movie.InTheaters {
-								moviecardProps.TopHoverComponent = movieCardTopHover(movie.InTheaters)
+								moviecardProps.TopHoverComponent = movieCardTopHover()
 							}
 							templ_7745c5c3_Var19 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 								templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

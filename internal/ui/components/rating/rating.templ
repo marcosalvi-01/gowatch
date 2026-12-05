@@ -62,7 +62,9 @@ templ Rating(props ...Props) {
 		if !p.ReadOnly {
 			role="slider"
 			tabindex="0"
-			aria-label="Rating"
+			if p.Attributes["aria-label"] == nil {
+				aria-label="Rating"
+			}
 			aria-valuemin="0"
 			aria-valuemax="5"
 			aria-valuenow={ fmt.Sprintf("%.2f", p.Value) }

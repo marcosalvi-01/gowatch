@@ -45,7 +45,7 @@ func ParsePersonFilmographyState(values url.Values) PersonFilmographyState {
 		state.Quality = personFilmographyQualityPopular
 	}
 	if state.Watched != personFilmographyWatched && state.Watched != personFilmographyUnwatched {
-		state.Watched = "all"
+		state.Watched = personFilmographyTypeAll
 	}
 	switch state.Sort {
 	case personFilmographySortNewest, personFilmographySortOldest, personFilmographySortRating, personFilmographySortPopular:

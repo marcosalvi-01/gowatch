@@ -1,11 +1,13 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -166,6 +168,35 @@ func (s *WatchedService) DeleteWatchedEntry(ctx context.Context, watchedID int64
 
 	s.log.Info("DeleteWatchedEntry: successfully deleted watched movie", "watchedID", watchedID, "movieID", movieID, "userID", user.ID)
 	return movieID, nil
+}
+
+func (s *WatchedService) GetWatchedHistory(ctx context.Context) ([]models.WatchedMovie, error) {
+	user, err := common.GetUser(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("get user for watched history: %w", err)
+	}
+
+	movies, err := s.db.GetWatchedJoinMovie(ctx, user.ID)
+	if err != nil {
+		return nil, fmt.Errorf("get watched history: %w", err)
+	}
+	genres, err := s.db.GetWatchedMovieGenres(ctx, user.ID)
+	if err != nil {
+		return nil, fmt.Errorf("get watched history genres: %w", err)
+	}
+	for i := range movies {
+		movies[i].MovieDetails.Genres = genres[movies[i].MovieDetails.Movie.ID]
+	}
+	slices.SortFunc(movies, func(a, b models.WatchedMovie) int {
+		return cmp.Or(a.Date.Compare(b.Date), cmp.Compare(a.ID, b.ID))
+	})
+	seen := make(map[int64]bool)
+	for i := range movies {
+		id := movies[i].MovieDetails.Movie.ID
+		movies[i].IsRewatch = seen[id]
+		seen[id] = true
+	}
+	return movies, nil
 }
 
 func (s *WatchedService) GetAllWatchedMoviesInDay(ctx context.Context) ([]models.WatchedMoviesInDay, error) {

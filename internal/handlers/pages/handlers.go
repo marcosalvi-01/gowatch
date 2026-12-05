@@ -4,6 +4,7 @@ package pages
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -26,6 +27,7 @@ const (
 	htmxRequestHeaderValue   = "true"
 	maxSearchQueryLength     = 255
 	sessionCookieName        = "session_id"
+	watchedPagePath          = "/watched"
 )
 
 var log = logging.Get("pages")
@@ -91,7 +93,7 @@ func (h *Handlers) RegisterRoutes(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.AuthMiddleware(*h.authService))
 
-		r.Get("/watched", h.WatchedPage)
+		r.Get(watchedPagePath, h.WatchedPage)
 		r.Get("/home", h.HomePage)
 		r.Get("/search", h.SearchPage)
 		r.Get("/movie/{id}", h.MoviePage)
@@ -170,18 +172,47 @@ func (h *Handlers) HomePage(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) WatchedPage(w http.ResponseWriter, r *http.Request) {
 	log.Debug("serving watched movies page")
 
-	movies, err := h.watchedService.GetAllWatchedMoviesInDay(r.Context())
+	movies, err := h.watchedService.GetWatchedHistory(r.Context())
 	if err != nil {
 		log.Error("failed to retrieve watched movies", "error", err)
 		render500Error(w, r)
 		return
 	}
 
-	log.Debug("retrieved watched movies", "dayCount", len(movies))
+	query := pages.WatchedHistoryQuery(r.URL.Query())
+	if r.URL.Query().Has("reset") || r.URL.Query().Has("apply_range") || r.URL.Query().Has("apply_release") {
+		pushURL := watchedPagePath
+		if encoded := query.Encode(); encoded != "" {
+			pushURL += "?" + encoded
+		}
+		w.Header().Set("HX-Push-Url", pushURL)
+	}
+	state, validation := pages.ParseWatchedHistoryState(query)
+	appliedState := state
+	if validation != "" {
+		appliedState, _ = pages.ParseWatchedHistoryState(nil)
+		if r.Header.Get(htmxRequestHeader) == htmxRequestHeaderValue {
+			pushURL := watchedPagePath
+			if previousURL, parseErr := url.Parse(r.Referer()); parseErr == nil && previousURL.Path == watchedPagePath {
+				pushURL = previousURL.RequestURI()
+				if previousState, previousValidation := pages.ParseWatchedHistoryState(previousURL.Query()); previousValidation == "" {
+					appliedState = previousState
+				}
+			}
+			w.Header().Set("HX-Push-Url", pushURL)
+		}
+	}
+	page := pages.PrepareWatchedHistory(movies, appliedState, time.Now())
+	page.State = state
+	page.State.Validation = validation
 
-	renderContentPage(w, r, pages.Watched(movies))
+	if r.Header.Get("HX-Target") == "watched-content" && shouldRenderContentFragment(r) {
+		templ.Handler(pages.WatchedContent(page)).ServeHTTP(w, r)
+		return
+	}
+	renderContentPage(w, r, pages.Watched(page))
 
-	log.Info("watched movies page served successfully", "dayCount", len(movies))
+	log.Info("watched movies page served successfully", "watchCount", len(movies), "filteredCount", page.Count)
 }
 
 func (h *Handlers) MoviePage(w http.ResponseWriter, r *http.Request) {

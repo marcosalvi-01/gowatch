@@ -356,6 +356,18 @@ FROM
 WHERE
     watched.user_id = ?;
 
+-- name: GetWatchedMovieGenres :many
+SELECT
+    DISTINCT genre_movie.movie_id,
+    genre.id,
+    genre.name
+FROM
+    watched
+    JOIN genre_movie ON genre_movie.movie_id = watched.movie_id
+    JOIN genre ON genre.id = genre_movie.genre_id
+WHERE
+    watched.user_id = ?;
+
 -- People and credits metadata.
 -- name: UpsertPersonDetails :exec
 INSERT INTO

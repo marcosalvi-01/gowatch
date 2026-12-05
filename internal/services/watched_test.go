@@ -13,6 +13,41 @@ import (
 	"github.com/marcosalvi-01/gowatch/internal/models"
 )
 
+func TestWatchedService_GetWatchedHistory(t *testing.T) {
+	testDB, err := db.NewTestDB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := testDB.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	ctx := setupTestUser(t, testDB)
+	movie := &models.MovieDetails{
+		Movie:  models.Movie{ID: 1, Title: "Test Movie"},
+		Genres: []models.Genre{{ID: 1, Name: "Drama"}},
+	}
+	if err := testDB.UpsertMovie(ctx, movie); err != nil {
+		t.Fatal(err)
+	}
+	movieService := NewMovieService(testDB, newUnconfiguredTestSeerrService(), time.Hour)
+	service := NewWatchedService(testDB, NewListService(testDB, movieService), movieService)
+	if err := service.AddWatched(ctx, movie.Movie.ID, time.Date(2023, 10, 1, 0, 0, 0, 0, time.UTC), false, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.AddWatched(ctx, movie.Movie.ID, time.Date(2023, 9, 1, 0, 0, 0, 0, time.UTC), false, nil); err != nil {
+		t.Fatal(err)
+	}
+	movies, err := service.GetWatchedHistory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(movies) != 2 || len(movies[0].MovieDetails.Genres) != 1 || movies[0].MovieDetails.Genres[0].Name != "Drama" || movies[0].IsRewatch || !movies[1].IsRewatch {
+		t.Fatalf("unexpected watched history: %#v", movies)
+	}
+}
+
 func TestWatchedService_AddWatched(t *testing.T) {
 	testDB, err := db.NewTestDB()
 	if err != nil {

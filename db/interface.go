@@ -26,6 +26,7 @@ type DB interface {
 	UpdateWatched(ctx context.Context, watched UpdateWatched) (int64, error)
 	DeleteWatched(ctx context.Context, userID, watchedID int64) (int64, error)
 	GetWatchedJoinMovie(ctx context.Context, userID int64) ([]models.WatchedMovie, error)
+	GetWatchedMovieGenres(ctx context.Context, userID int64) (map[int64][]models.Genre, error)
 	GetWatchedJoinMovieByID(ctx context.Context, userID, movieID int64) ([]models.WatchedMovie, error)
 	GetWatchedMoviesByPerson(ctx context.Context, userID, personID int64) ([]models.PersonWatchMovieMatch, error)
 	GetWatchedActors(ctx context.Context, userID int64) ([]models.TopActor, error)

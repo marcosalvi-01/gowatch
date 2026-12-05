@@ -134,172 +134,199 @@ templ Scripts() {
 	@watcheddate.Script()
 	@ThemeScript()
 	<script defer src="/static/js/rating.js"></script>
+	<script defer src="/static/js/watched-filters.js"></script>
 	@moviecard.Script()
 }
 
 templ SidebarNavigationScript() {
 	<script>
-	document.addEventListener("DOMContentLoaded", () => {
-	  const navSelector = "[data-sidebar=menu-button][data-nav-url], [data-sidebar=menu-sub-button][data-nav-url]";
-	  const sidebarSelectedPathCookieName = "sidebar_selected_path";
-	  const sidebarListsOpenCookieName = "sidebar_lists_open";
-	  const sidebarCookieDurationSeconds = 60 * 60 * 24 * 7;
+		document.addEventListener("DOMContentLoaded", () => {
+			const navSelector =
+				"[data-sidebar=menu-button][data-nav-url], [data-sidebar=menu-sub-button][data-nav-url]";
+			const sidebarSelectedPathCookieName = "sidebar_selected_path";
+			const sidebarListsOpenCookieName = "sidebar_lists_open";
+			const sidebarCookieDurationSeconds = 60 * 60 * 24 * 7;
 
-	  function getPath(url = window.location.pathname) {
-		try {
-		  const parsed = new URL(url, window.location.origin);
-		  let path = parsed.pathname || "";
-		  if (path.length > 1 && path.endsWith("/")) {
-			path = path.slice(0, -1);
-		  }
-		  return path;
-		} catch (_error) {
-		  return "";
-		}
-	  }
+			function getPath(url = window.location.pathname) {
+				try {
+					const parsed = new URL(url, window.location.origin);
+					let path = parsed.pathname || "";
+					if (path.length > 1 && path.endsWith("/")) {
+						path = path.slice(0, -1);
+					}
+					return path;
+				} catch (_error) {
+					return "";
+				}
+			}
 
-	  function isSidebarPath(path) {
-		if (
-		  path === "/home" ||
-		  path === "/watched" ||
-		  path === "/watchlist" ||
-		  path === "/stats" ||
-		  path === "/admin/users"
-		) {
-		  return true;
-		}
+			function isSidebarPath(path) {
+				if (
+					path === "/home" ||
+					path === "/watched" ||
+					path === "/watchlist" ||
+					path === "/stats" ||
+					path === "/admin/users"
+				) {
+					return true;
+				}
 
-		return /^\/list\/\d+$/.test(path);
-	  }
+				return /^\/list\/\d+$/.test(path);
+			}
 
-	  function setSidebarSelectedPath(path) {
-		if (!path || !isSidebarPath(path)) {
-		  return;
-		}
+			function setSidebarSelectedPath(path) {
+				if (!path || !isSidebarPath(path)) {
+					return;
+				}
 
-		document.cookie = `${sidebarSelectedPathCookieName}=${path}; path=/; max-age=${sidebarCookieDurationSeconds}`;
-	  }
+				document.cookie = `${sidebarSelectedPathCookieName}=${path}; path=/; max-age=${sidebarCookieDurationSeconds}`;
+			}
 
-	  function setSidebarListsOpen(isOpen) {
-		document.cookie = `${sidebarListsOpenCookieName}=${isOpen ? "true" : "false"}; path=/; max-age=${sidebarCookieDurationSeconds}`;
-	  }
+			function setSidebarListsOpen(isOpen) {
+				document.cookie = `${sidebarListsOpenCookieName}=${isOpen ? "true" : "false"}; path=/; max-age=${sidebarCookieDurationSeconds}`;
+			}
 
-	  function syncSidebarListsOpenFromDOM() {
-		const listsCollapsible = document.querySelector(
-		  "[data-sidebar-lists-collapsible='true']"
-		);
-		if (!listsCollapsible) {
-		  return;
-		}
+			function syncSidebarListsOpenFromDOM() {
+				const listsCollapsible = document.querySelector(
+					"[data-sidebar-lists-collapsible='true']",
+				);
+				if (!listsCollapsible) {
+					return;
+				}
 
-		const isOpen = listsCollapsible.hasAttribute("data-open");
-		setSidebarListsOpen(isOpen);
-	  }
+				const isOpen = listsCollapsible.hasAttribute("data-open");
+				setSidebarListsOpen(isOpen);
+			}
 
-	  function syncSidebarSelection(path) {
-		if (!isSidebarPath(path)) {
-		  return;
-		}
+			function syncSidebarSelection(path) {
+				if (!isSidebarPath(path)) {
+					return;
+				}
 
-		updateSidebarActiveState(path);
-		setSidebarSelectedPath(path);
-	  }
+				updateSidebarActiveState(path);
+				setSidebarSelectedPath(path);
+			}
 
-	  function updateSidebarActiveState(url = window.location.pathname) {
-		const path = getPath(url);
-		const allNavButtons = document.querySelectorAll(navSelector);
+			function updateSidebarActiveState(url = window.location.pathname) {
+				const path = getPath(url);
+				const allNavButtons = document.querySelectorAll(navSelector);
 
-		allNavButtons.forEach(btn => {
-		  if (btn.getAttribute("data-nav-url") === path) {
-			btn.setAttribute("data-active", "");
-		  } else {
-			btn.removeAttribute("data-active");
-		  }
+				allNavButtons.forEach((btn) => {
+					if (btn.getAttribute("data-nav-url") === path) {
+						btn.setAttribute("data-active", "");
+					} else {
+						btn.removeAttribute("data-active");
+					}
+				});
+			}
+
+			const initialPath = getPath(window.location.pathname);
+			syncSidebarSelection(initialPath);
+
+			document.addEventListener(
+				"click",
+				(e) => {
+					const trigger = e.target.closest?.(
+						"[data-sidebar-lists-collapsible-trigger='true']",
+					);
+					const sidebar = window.templ?.sidebar;
+					if (
+						!trigger ||
+						!sidebar ||
+						sidebar.isMobile() ||
+						sidebar.state("sidebar") !== "collapsed"
+					)
+						return;
+					sidebar.setOpen(true, "sidebar");
+					if (
+						trigger
+							.closest("[data-sidebar-lists-collapsible]")
+							?.hasAttribute("data-open")
+					) {
+						e.preventDefault();
+						e.stopPropagation();
+					}
+				},
+				true,
+			);
+
+			document.body.addEventListener("click", (e) => {
+				const listsTrigger = e.target.closest(
+					"[data-sidebar-lists-collapsible-trigger='true']",
+				);
+				if (listsTrigger) {
+					window.requestAnimationFrame(syncSidebarListsOpenFromDOM);
+				}
+
+				const navButton = e.target.closest("[data-nav-url]");
+				if (!navButton) {
+					return;
+				}
+
+				const targetPath = getPath(
+					navButton.getAttribute("data-nav-url") || "",
+				);
+				if (!targetPath) {
+					return;
+				}
+
+				syncSidebarSelection(targetPath);
+			});
+
+			document.body.addEventListener("htmx:afterSwap", (e) => {
+				if (!e.detail.target) {
+					return;
+				}
+
+				if (e.detail.target.id === "sidebar-content") {
+					syncSidebarListsOpenFromDOM();
+				}
+			});
+
+			window.addEventListener("popstate", () => {
+				const path = getPath(window.location.pathname);
+				syncSidebarSelection(path);
+			});
 		});
-	  }
-
-	  const initialPath = getPath(window.location.pathname);
-	  syncSidebarSelection(initialPath);
-
-	  document.addEventListener("click", e => {
-		const trigger = e.target.closest?.("[data-sidebar-lists-collapsible-trigger='true']");
-		const sidebar = window.templ?.sidebar;
-		if (!trigger || !sidebar || sidebar.isMobile() || sidebar.state("sidebar") !== "collapsed") return;
-		sidebar.setOpen(true, "sidebar");
-		if (trigger.closest("[data-sidebar-lists-collapsible]")?.hasAttribute("data-open")) {
-		  e.preventDefault();
-		  e.stopPropagation();
-		}
-	  }, true);
-
-	  document.body.addEventListener("click", e => {
-		const listsTrigger = e.target.closest("[data-sidebar-lists-collapsible-trigger='true']");
-		if (listsTrigger) {
-		  window.requestAnimationFrame(syncSidebarListsOpenFromDOM);
-		}
-
-		const navButton = e.target.closest("[data-nav-url]");
-		if (!navButton) {
-		  return;
-		}
-
-		const targetPath = getPath(navButton.getAttribute("data-nav-url") || "");
-		if (!targetPath) {
-		  return;
-		}
-
-		syncSidebarSelection(targetPath);
-	  });
-
-	  document.body.addEventListener("htmx:afterSwap", e => {
-		if (!e.detail.target) {
-		  return;
-		}
-
-		if (e.detail.target.id === "sidebar-content") {
-		  syncSidebarListsOpenFromDOM();
-		}
-	  });
-
-	  window.addEventListener("popstate", () => {
-		const path = getPath(window.location.pathname);
-		syncSidebarSelection(path);
-	  });
-	});
 	</script>
 }
 
 templ ThemeScript() {
 	<script>
-	(() => {
-	  const root = document.documentElement;
-	  const lightThemeColor = "#ffffff";
-	  const darkThemeColor = "#09090b";
+		(() => {
+			const root = document.documentElement;
+			const lightThemeColor = "#ffffff";
+			const darkThemeColor = "#09090b";
 
-	  const syncThemeColor = () => {
-		const themeColorMeta = document.querySelector("meta[name='theme-color']");
-		if (!themeColorMeta) {
-		  return;
-		}
+			const syncThemeColor = () => {
+				const themeColorMeta = document.querySelector(
+					"meta[name='theme-color']",
+				);
+				if (!themeColorMeta) {
+					return;
+				}
 
-		themeColorMeta.setAttribute("content", root.classList.contains("dark") ? darkThemeColor : lightThemeColor);
-	  };
+				themeColorMeta.setAttribute(
+					"content",
+					root.classList.contains("dark") ? darkThemeColor : lightThemeColor,
+				);
+			};
 
-	  const saved = localStorage.getItem("theme");
-	  const shouldBeDark = saved ? saved === "dark" : true;
-	  if (shouldBeDark) {
-	    root.classList.add("dark");
-	  }
-	  syncThemeColor();
-	  document.addEventListener("DOMContentLoaded", syncThemeColor);
+			const saved = localStorage.getItem("theme");
+			const shouldBeDark = saved ? saved === "dark" : true;
+			if (shouldBeDark) {
+				root.classList.add("dark");
+			}
+			syncThemeColor();
+			document.addEventListener("DOMContentLoaded", syncThemeColor);
 
-	  document.addEventListener("click", (event) => {
-	    if (!event.target.closest?.("[data-theme-toggle]")) return;
-	    const isDark = root.classList.toggle("dark");
-	    localStorage.setItem("theme", isDark ? "dark" : "light");
-	    syncThemeColor();
-	  });
-	})();
+			document.addEventListener("click", (event) => {
+				if (!event.target.closest?.("[data-theme-toggle]")) return;
+				const isDark = root.classList.toggle("dark");
+				localStorage.setItem("theme", isDark ? "dark" : "light");
+				syncThemeColor();
+			});
+		})();
 	</script>
 }
 

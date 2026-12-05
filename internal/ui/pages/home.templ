@@ -129,7 +129,7 @@ templ homeRecentActivityCard(movies []models.WatchedMovieInDay) {
 										SeerrMovieID: movie.MovieDetails.Movie.ID,
 									}
 									if movie.InTheaters {
-										moviecardProps.TopHoverComponent = movieCardTopHover(movie.InTheaters)
+										moviecardProps.TopHoverComponent = movieCardTopHover()
 									}
 								}}
 								@moviecard.MovieCard(moviecardProps) {

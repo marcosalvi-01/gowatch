@@ -18,6 +18,7 @@ type WatchedMovie struct {
 	Date         time.Time
 	InTheaters   bool
 	Rating       *float64
+	IsRewatch    bool
 }
 
 // WatchedMoviesInDay represents a day and all the movies watched in that day.

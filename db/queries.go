@@ -777,6 +777,19 @@ func (d *SqliteDB) GetWatchedJoinMovie(ctx context.Context, userID int64) ([]mod
 	return watched, nil
 }
 
+func (d *SqliteDB) GetWatchedMovieGenres(ctx context.Context, userID int64) (map[int64][]models.Genre, error) {
+	rows, err := d.queries.GetWatchedMovieGenres(ctx, &userID)
+	if err != nil {
+		return nil, fmt.Errorf("get watched movie genres: %w", err)
+	}
+
+	genres := make(map[int64][]models.Genre)
+	for _, row := range rows {
+		genres[row.MovieID] = append(genres[row.MovieID], models.Genre{ID: row.ID, Name: row.Name})
+	}
+	return genres, nil
+}
+
 func (d *SqliteDB) GetWatchedJoinMovieByID(ctx context.Context, userID, movieID int64) ([]models.WatchedMovie, error) {
 	log.Debug("retrieving watched rows for movie", "movieID", movieID)
 
