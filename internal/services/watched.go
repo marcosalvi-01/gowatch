@@ -996,6 +996,16 @@ func (s *WatchedService) GetWatchedStats(ctx context.Context, limit int) (*model
 		return nil
 	})
 
+	// Cached movie rating comparisons
+	g.Go(func() error {
+		comparisons, err := s.db.GetMovieRatingComparisons(ctx, user.ID, minTMDBVoteCount)
+		if err != nil {
+			return fmt.Errorf("GetWatchedStats: get movie rating comparisons: %w", err)
+		}
+		stats.Ratings.MovieComparisons = comparisons
+		return nil
+	})
+
 	// Rating vs TMDB
 	g.Go(func() error {
 		s.log.Debug("GetWatchedStats: fetching rating vs TMDB")

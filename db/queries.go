@@ -1890,6 +1890,34 @@ func (d *SqliteDB) GetHighestRatedMovies(ctx context.Context, userID int64, limi
 	return result, nil
 }
 
+func (d *SqliteDB) GetMovieRatingComparisons(ctx context.Context, userID int64, minVoteCount int) ([]models.MovieRatingComparison, error) {
+	data, err := d.queries.GetMovieRatingComparisons(ctx, &userID)
+	if err != nil {
+		return nil, fmt.Errorf("get movie rating comparisons: %w", err)
+	}
+
+	result := make([]models.MovieRatingComparison, len(data))
+	for i, row := range data {
+		result[i] = models.MovieRatingComparison{
+			ID:            row.ID,
+			Title:         row.Title,
+			PosterPath:    row.PosterPath,
+			AverageRating: row.AverageRating,
+		}
+		if row.VoteAverage > 0 && row.VoteCount >= int64(minVoteCount) {
+			result[i].TMDBScore = new(float64(row.VoteAverage))
+		}
+		if row.ImdbRatingPresent {
+			result[i].IMDbScore = row.ImdbScore
+		}
+		if row.RtRatingPresent {
+			result[i].RTCriticsScore = row.RtCriticsScore
+			result[i].RTAudienceScore = row.RtAudienceScore
+		}
+	}
+	return result, nil
+}
+
 func (d *SqliteDB) GetRatingVsTMDB(ctx context.Context, userID int64, minVoteCount int) (*models.RatingVsTMDB, error) {
 	log.Debug("getting rating vs TMDB", "minVoteCount", minVoteCount)
 

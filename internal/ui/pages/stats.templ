@@ -3,6 +3,7 @@ package pages
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"net/url"
 	"slices"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 	"github.com/marcosalvi-01/gowatch/internal/models"
 	"github.com/marcosalvi-01/gowatch/internal/ui/components/calendarheatmap"
 	"github.com/marcosalvi-01/gowatch/internal/ui/components/infohint"
+	"github.com/marcosalvi-01/gowatch/internal/ui/components/rating"
 	"github.com/marcosalvi-01/gowatch/internal/ui/components/statscollectioncard"
 	"github.com/marcosalvi-01/gowatch/internal/ui/shadcn/avatar"
 	"github.com/marcosalvi-01/gowatch/internal/ui/shadcn/card"
@@ -32,7 +34,7 @@ templ Stats(stats *models.WatchedStats, limit int, state StatsRankingState) {
 				<div class="space-y-4">
 					@statsSectionHeader("Taste & Ratings", icon.Palette)
 					@statsTasteSection(stats)
-					@statsRatingsSection(stats)
+					@statsRatingsSection(stats, limit, state)
 				</div>
 				@statsWatchlistSection(stats.Watchlist)
 				@statsRuntimeFinancialSection(stats)
@@ -187,7 +189,7 @@ templ statsTasteSection(stats *models.WatchedStats) {
 	</div>
 }
 
-templ statsRatingsSection(stats *models.WatchedStats) {
+templ statsRatingsSection(stats *models.WatchedStats, limit int, state StatsRankingState) {
 	{{ ratings := stats.Ratings }}
 	<div class="space-y-4">
 		<div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
@@ -208,6 +210,7 @@ templ statsRatingsSection(stats *models.WatchedStats) {
 			}
 			@rewatchRatingDriftCard(ratings.RewatchDrift)
 		</div>
+		@ratingGapsCard(ratings.MovieComparisons, limit, state)
 	</div>
 }
 
@@ -478,6 +481,77 @@ templ rewatchRatingDriftCard(drifts []models.RewatchRatingDrift) {
 	}
 }
 
+templ ratingGapsCard(movies []models.MovieRatingComparison, limit int, state StatsRankingState) {
+	{{
+		source := ratingGapSource(state)
+		gaps, compared := rankedRatingGaps(movies, source, limit)
+	}}
+	@statscollectioncard.StatsCollectionCard(statscollectioncard.Props{
+		Title:     "Biggest Rating Gaps",
+		HelpText:  "Your average across rated watches versus stored source scores, both on a 5-star scale. Gap is the unrounded difference as a percentage of the full 5-star scale, not a percentage of the source rating. Higher/lower describes your rating versus the source; percentages round to whole numbers. TMDB needs at least 100 votes. Rotten Tomatoes approval percentages are converted to stars for comparison, not average ratings. Cached scores may be incomplete or outdated; no scores are fetched here.",
+		Count:     len(gaps),
+		Controls:  ratingGapControls(state, limit, compared, len(movies)),
+		EmptyText: "No comparable stored scores for this source.",
+	}) {
+		for _, gap := range gaps {
+			@movieRow(gap.Movie.ID, gap.Movie.PosterPath, gap.Movie.Title) {
+				<div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+					@ratingGapStars("You", gap.Movie.AverageRating)
+					@ratingGapStars(ratingGapSourceLabel(source), ratingGapSourceStars(source, gap.SourceScore))
+					<span>{ formatRatingGapPercentage(gap.Difference) }</span>
+				</div>
+			}
+		}
+	}
+}
+
+templ ratingGapStars(label string, value float64) {
+	<div class="flex items-center gap-1">
+		<span>{ label }:</span>
+		@rating.Rating(rating.Props{Value: value, ReadOnly: true, Precision: 0.01, Attributes: templ.Attributes{"aria-hidden": "true"}}) {
+			@rating.Group(rating.GroupProps{Class: "gap-0.5"}) {
+				for i := range 5 {
+					@rating.Item(rating.ItemProps{Value: i + 1, Style: rating.StyleStar, Class: "[&_svg]:size-4"})
+				}
+			}
+		}
+		<span class="tabular-nums">{ fmt.Sprintf("%.1f/5", value) }</span>
+	</div>
+}
+
+templ ratingGapControls(state StatsRankingState, limit, compared, rated int) {
+	{{
+		items := []selectcomp.ItemData{
+			{Value: ratingSourceTMDB, Label: "TMDB"},
+			{Value: ratingSourceIMDb, Label: "IMDb"},
+			{Value: ratingSourceRTCritics, Label: "RT Critics"},
+			{Value: ratingSourceRTAudience, Label: "RT Audience"},
+		}
+	}}
+	<form hx-get="/stats" hx-target="#main-content" hx-trigger="change" hx-push-url="true" hx-swap="innerHTML">
+		<input type="hidden" name="limit" value={ strconv.Itoa(limit) }/>
+		@rankingStateInputs(state, statsRatingSource)
+		@selectcomp.Select(selectcomp.Props{Name: statsRatingSource, DefaultValue: ratingGapSource(state), Items: items}) {
+			@selectcomp.Trigger(selectcomp.TriggerProps{Attributes: templ.Attributes{"aria-label": "Rating comparison source"}}) {
+				@selectcomp.Value(selectcomp.ValueProps{Placeholder: "TMDB"})
+			}
+			@selectcomp.Content() {
+				@selectcomp.Group() {
+					@selectcomp.Label() {
+						Rating comparison source
+					}
+					for _, item := range items {
+						@selectcomp.Item(selectcomp.ItemProps{Value: item.Value}) {
+							{ item.Label.(string) }
+						}
+					}
+				}
+			}
+		}
+	</form>
+	<p class="mt-2 text-xs text-muted-foreground">{ fmt.Sprintf("Compared %d of %d rated movies · cached scores only", compared, rated) }</p>
+}
+
 templ runtimeTile(label, hint string, m *models.RuntimeMovie) {
 	if m != nil {
 		<div
@@ -665,6 +739,11 @@ const (
 	statsRankWatched          = "watched"
 	statsRankRated            = "rated"
 	statsRankMostRated        = "most_rated"
+	statsRatingSource         = "rating_source"
+	ratingSourceTMDB          = "tmdb"
+	ratingSourceIMDb          = "imdb"
+	ratingSourceRTCritics     = "rt_critics"
+	ratingSourceRTAudience    = "rt_audience"
 )
 
 // TMDB gender codes.
@@ -676,7 +755,7 @@ const (
 type StatsRankingState map[string]string
 
 var (
-	statsRankingKeys = [...]string{statsRankMovies, statsRankMaleActors, statsRankFemaleActors, statsRankDirectors, statsRankWriters, statsRankComposers, statsRankCinematographers, statsRankStudios}
+	statsRankingKeys = [...]string{statsRankMovies, statsRankMaleActors, statsRankFemaleActors, statsRankDirectors, statsRankWriters, statsRankComposers, statsRankCinematographers, statsRankStudios, statsRatingSource}
 	limitOptions     = []int{5, 10, 15, 20}
 )
 
@@ -684,6 +763,13 @@ func ParseStatsRankingState(query url.Values) StatsRankingState {
 	state := make(StatsRankingState)
 	for _, key := range statsRankingKeys {
 		value := query.Get(key)
+		if key == statsRatingSource {
+			switch value {
+			case ratingSourceTMDB, ratingSourceIMDb, ratingSourceRTCritics, ratingSourceRTAudience:
+				state[key] = value
+			}
+			continue
+		}
 		if value == statsRankRated || (key == statsRankStudios && value == statsRankMostRated) {
 			state[key] = value
 		}
@@ -693,6 +779,87 @@ func ParseStatsRankingState(query url.Values) StatsRankingState {
 
 func statsRankLabel(key string) string {
 	return "Rank " + strings.ReplaceAll(strings.TrimPrefix(key, "rank_"), "_", " ") + " by"
+}
+
+type ratingGapRow struct {
+	Movie       models.MovieRatingComparison
+	SourceScore float64
+	Difference  float64
+}
+
+func ratingGapSource(state StatsRankingState) string {
+	if source := state[statsRatingSource]; source != "" {
+		return source
+	}
+	return ratingSourceTMDB
+}
+
+func ratingGapSourceLabel(source string) string {
+	switch source {
+	case ratingSourceIMDb:
+		return "IMDb"
+	case ratingSourceRTCritics:
+		return "RT Critics"
+	case ratingSourceRTAudience:
+		return "RT Audience"
+	default:
+		return "TMDB"
+	}
+}
+
+func ratingGapSourceStars(source string, score float64) float64 {
+	divisor := 2.0
+	if source == ratingSourceRTCritics || source == ratingSourceRTAudience {
+		divisor = 20
+	}
+	return score / divisor
+}
+
+func formatRatingGapPercentage(difference float64) string {
+	percentage := math.Round(math.Abs(difference) / 5 * 100)
+	if percentage == 0 {
+		return "0% gap"
+	}
+	direction := "higher"
+	if difference < 0 {
+		direction = "lower"
+	}
+	return fmt.Sprintf("%.0f%% %s", percentage, direction)
+}
+
+func rankedRatingGaps(movies []models.MovieRatingComparison, source string, limit int) ([]ratingGapRow, int) {
+	var gaps []ratingGapRow
+	for _, movie := range movies {
+		score, divisor := movie.TMDBScore, 2.0
+		switch source {
+		case ratingSourceIMDb:
+			score = movie.IMDbScore
+		case ratingSourceRTCritics:
+			score, divisor = movie.RTCriticsScore, 20
+		case ratingSourceRTAudience:
+			score, divisor = movie.RTAudienceScore, 20
+		}
+		if score == nil {
+			continue
+		}
+		gaps = append(gaps, ratingGapRow{
+			Movie:       movie,
+			SourceScore: *score,
+			Difference:  movie.AverageRating - *score/divisor,
+		})
+	}
+	slices.SortFunc(gaps, func(a, b ratingGapRow) int {
+		return cmp.Or(
+			cmp.Compare(math.Abs(b.Difference), math.Abs(a.Difference)),
+			cmp.Compare(a.Movie.Title, b.Movie.Title),
+			cmp.Compare(a.Movie.ID, b.Movie.ID),
+		)
+	})
+	compared := len(gaps)
+	if limit > 0 && len(gaps) > limit {
+		gaps = gaps[:limit]
+	}
+	return gaps, compared
 }
 
 // ---------------------------------------------------------------------------
@@ -1023,10 +1190,10 @@ func genreColors(alpha float64) []string {
 
 func barProps(data statsChartData, class string) statsChartProps {
 	return statsChartProps{
-		Variant:     "bar",
-		Data:        data,
-		ShowAxes:    true,
-		Class:       class,
+		Variant:  "bar",
+		Data:     data,
+		ShowAxes: true,
+		Class:    class,
 	}
 }
 
@@ -1045,11 +1212,11 @@ func ratingBarProps(data statsChartData, class string) statsChartProps {
 
 func genreStackProps(data statsChartData) statsChartProps {
 	return statsChartProps{
-		Variant:     "bar",
-		Data:        data,
-		Stacked:     true,
-		ShowYGrid:   true,
-		Class:       "h-56 sm:h-64",
+		Variant:   "bar",
+		Data:      data,
+		Stacked:   true,
+		ShowYGrid: true,
+		Class:     "h-56 sm:h-64",
 	}
 }
 

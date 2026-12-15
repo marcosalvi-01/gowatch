@@ -1573,6 +1573,35 @@ ORDER BY
 LIMIT
     ?2;
 
+-- name: GetMovieRatingComparisons :many
+WITH rated_movies AS (
+    SELECT
+        movie_id,
+        CAST(AVG(CAST(rating AS REAL)) AS REAL) AS average_rating
+    FROM
+        watched
+    WHERE
+        user_id = ?1
+        AND rating IS NOT NULL
+    GROUP BY
+        movie_id
+)
+SELECT
+    movie.id,
+    movie.title,
+    movie.poster_path,
+    rated_movies.average_rating,
+    movie.vote_average,
+    movie.vote_count,
+    movie.imdb_rating_present,
+    movie.imdb_score,
+    movie.rt_rating_present,
+    movie.rt_critics_score,
+    movie.rt_audience_score
+FROM
+    rated_movies
+    JOIN movie ON rated_movies.movie_id = movie.id;
+
 -- name: GetRatingVsTMDB :one
 WITH rated_movies AS (
     SELECT

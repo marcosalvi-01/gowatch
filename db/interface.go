@@ -64,6 +64,7 @@ type DB interface {
 	GetMonthlyAverageRatingLastYear(ctx context.Context, userID int64) ([]models.PeriodRating, error)
 	GetTheaterVsHomeAverageRating(ctx context.Context, userID int64) ([]models.TheaterRating, error)
 	GetHighestRatedMovies(ctx context.Context, userID int64, limit int) ([]models.RatedMovie, error)
+	GetMovieRatingComparisons(ctx context.Context, userID int64, minVoteCount int) ([]models.MovieRatingComparison, error)
 	GetRatingVsTMDB(ctx context.Context, userID int64, minVoteCount int) (*models.RatingVsTMDB, error)
 	GetRatingByReleaseDecade(ctx context.Context, userID int64) ([]models.DecadeRating, error)
 	GetFavoriteDirectorsByRating(ctx context.Context, userID int64, minRatedMovies, limit int) ([]models.RatedPerson, error)

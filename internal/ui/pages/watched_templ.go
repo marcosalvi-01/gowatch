@@ -6,13 +6,14 @@ package pages
 
 //lint:file-ignore SA4006 This context is only used if a nested component is present.
 
+import "github.com/a-h/templ"
+import templruntime "github.com/a-h/templ/runtime"
+
 import (
 	"fmt"
 	"slices"
 	"strconv"
 
-	"github.com/a-h/templ"
-	templruntime "github.com/a-h/templ/runtime"
 	"github.com/marcosalvi-01/gowatch/internal/models"
 	"github.com/marcosalvi-01/gowatch/internal/ui/components/emptystate"
 	"github.com/marcosalvi-01/gowatch/internal/ui/components/moviecard"
@@ -24,8 +25,7 @@ import (
 	"github.com/marcosalvi-01/gowatch/internal/ui/shadcn/checkbox"
 	"github.com/marcosalvi-01/gowatch/internal/ui/shadcn/icon"
 	"github.com/marcosalvi-01/gowatch/internal/ui/shadcn/popover"
-
-	selectcomp "github.com/marcosalvi-01/gowatch/internal/ui/shadcn/select"
+	"github.com/marcosalvi-01/gowatch/internal/ui/shadcn/select"
 	"github.com/marcosalvi-01/gowatch/internal/ui/shadcn/skeleton"
 	"github.com/marcosalvi-01/gowatch/internal/utils"
 )
@@ -179,7 +179,7 @@ func WatchedContent(page WatchedHistoryPage) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Var6 := []any{"min-w-0 space-y-2", templ.KV("rounded-lg border border-border bg-card p-3 sm:p-4", group.Label != "")}
+						var templ_7745c5c3_Var6 = []any{"min-w-0 space-y-2", templ.KV("rounded-lg border border-border bg-card p-3 sm:p-4", group.Label != "")}
 						templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var6...)
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
@@ -2449,7 +2449,7 @@ func WatchedLoading() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			for range size {
+			for _ = range size {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 134, "<div class=\"flex flex-col space-y-2\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

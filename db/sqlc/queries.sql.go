@@ -1627,6 +1627,85 @@ func (q *Queries) GetMovieProductionCountries(ctx context.Context, movieID int64
 	return items, nil
 }
 
+const getMovieRatingComparisons = `-- name: GetMovieRatingComparisons :many
+WITH rated_movies AS (
+    SELECT
+        movie_id,
+        CAST(AVG(CAST(rating AS REAL)) AS REAL) AS average_rating
+    FROM
+        watched
+    WHERE
+        user_id = ?1
+        AND rating IS NOT NULL
+    GROUP BY
+        movie_id
+)
+SELECT
+    movie.id,
+    movie.title,
+    movie.poster_path,
+    rated_movies.average_rating,
+    movie.vote_average,
+    movie.vote_count,
+    movie.imdb_rating_present,
+    movie.imdb_score,
+    movie.rt_rating_present,
+    movie.rt_critics_score,
+    movie.rt_audience_score
+FROM
+    rated_movies
+    JOIN movie ON rated_movies.movie_id = movie.id
+`
+
+type GetMovieRatingComparisonsRow struct {
+	ID                int64
+	Title             string
+	PosterPath        string
+	AverageRating     float64
+	VoteAverage       float64
+	VoteCount         int64
+	ImdbRatingPresent bool
+	ImdbScore         *float64
+	RtRatingPresent   bool
+	RtCriticsScore    *float64
+	RtAudienceScore   *float64
+}
+
+func (q *Queries) GetMovieRatingComparisons(ctx context.Context, userID *int64) ([]GetMovieRatingComparisonsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getMovieRatingComparisons, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetMovieRatingComparisonsRow
+	for rows.Next() {
+		var i GetMovieRatingComparisonsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.PosterPath,
+			&i.AverageRating,
+			&i.VoteAverage,
+			&i.VoteCount,
+			&i.ImdbRatingPresent,
+			&i.ImdbScore,
+			&i.RtRatingPresent,
+			&i.RtCriticsScore,
+			&i.RtAudienceScore,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getMovieRelatedVideos = `-- name: GetMovieRelatedVideos :many
 SELECT
     movie_id, position, url, video_key, name, size, type, site

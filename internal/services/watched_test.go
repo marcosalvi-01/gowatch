@@ -509,6 +509,9 @@ func TestWatchedService_GetWatchedStats(t *testing.T) {
 	if stats.TotalWatched != 1 {
 		t.Errorf("expected total 1, got %d", stats.TotalWatched)
 	}
+	if len(stats.Ratings.MovieComparisons) != 0 {
+		t.Fatalf("unrated movie included in comparisons: %+v", stats.Ratings.MovieComparisons)
+	}
 	if len(stats.TheaterVsHome) != 1 {
 		t.Errorf("expected 1 theater count, got %d", len(stats.TheaterVsHome))
 	}
@@ -724,6 +727,16 @@ func TestWatchedService_GetWatchedStats_RatingFields(t *testing.T) {
 		}
 	}
 
+	if err := testDB.UpsertMovieRatings(ctx, 201, &models.MovieRatings{
+		IMDb: &models.IMDbRating{Score: new(5.0)},
+		RottenTomatoes: &models.RottenTomatoesRating{
+			CriticsScore:  new(0.0),
+			AudienceScore: new(80.0),
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
 	now := time.Now().UTC()
 	firstWatch := time.Date(now.Year(), now.Month(), 5, 0, 0, 0, 0, time.UTC).AddDate(0, -2, 0)
 	secondWatch := time.Date(now.Year(), now.Month(), 10, 0, 0, 0, 0, time.UTC).AddDate(0, -1, 0)
@@ -757,6 +770,65 @@ func TestWatchedService_GetWatchedStats_RatingFields(t *testing.T) {
 	stats, err := watchedService.GetWatchedStats(ctx, 5)
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	if len(stats.Ratings.MovieComparisons) != 3 {
+		t.Fatalf("expected 3 distinct rated movies, got %+v", stats.Ratings.MovieComparisons)
+	}
+	comparisons := make(map[int64]models.MovieRatingComparison)
+	for _, movie := range stats.Ratings.MovieComparisons {
+		comparisons[movie.ID] = movie
+	}
+	alpha := comparisons[201]
+	if alpha.AverageRating != 4.5 || alpha.TMDBScore == nil || *alpha.TMDBScore != 8 ||
+		alpha.IMDbScore == nil || *alpha.IMDbScore != 5 ||
+		alpha.RTCriticsScore == nil || *alpha.RTCriticsScore != 0 ||
+		alpha.RTAudienceScore == nil || *alpha.RTAudienceScore != 80 {
+		t.Fatalf("unexpected cached Alpha comparison: %+v", alpha)
+	}
+	if comparisons[202].IMDbScore != nil || comparisons[203].AverageRating != 4 {
+		t.Fatalf("missing source or unrated rewatch handled incorrectly: %+v", comparisons)
+	}
+
+	otherUser, err := testDB.CreateUser(ctx, "comparison-other@example.com", "Other", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherComparisons, err := testDB.GetMovieRatingComparisons(ctx, otherUser.ID, minTMDBVoteCount)
+	if err != nil || len(otherComparisons) != 0 {
+		t.Fatalf("expected no comparisons for other user, got %+v, %v", otherComparisons, err)
+	}
+	if err := testDB.InsertWatched(ctx, db.InsertWatched{
+		UserID:  otherUser.ID,
+		MovieID: 201,
+		Date:    firstWatch,
+		Rating:  new(1.0),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	otherComparisons, err = testDB.GetMovieRatingComparisons(ctx, otherUser.ID, minTMDBVoteCount)
+	if err != nil || len(otherComparisons) != 1 || otherComparisons[0].AverageRating != 1 {
+		t.Fatalf("other user's ratings not isolated: %+v, %v", otherComparisons, err)
+	}
+	user, err := common.GetUser(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	filtered, err := testDB.GetMovieRatingComparisons(ctx, user.ID, 501)
+	if err != nil || len(filtered) != 3 {
+		t.Fatalf("filtered comparisons: %+v, %v", filtered, err)
+	}
+	for _, movie := range filtered {
+		switch movie.ID {
+		case 201:
+			if movie.TMDBScore != nil || movie.AverageRating != 4.5 {
+				t.Fatalf("vote threshold or user isolation failed: %+v", movie)
+			}
+		case 203:
+			if movie.TMDBScore == nil {
+				t.Fatal("eligible TMDB score excluded")
+			}
+		}
 	}
 
 	if stats.Ratings.Summary.RatedCount != 5 {

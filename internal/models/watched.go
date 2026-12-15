@@ -152,6 +152,7 @@ type RatingStats struct {
 	MonthlyAverage           []PeriodRating
 	TheaterVsHome            []TheaterRating
 	HighestRatedMovies       []RatedMovie
+	MovieComparisons         []MovieRatingComparison
 	VsTMDB                   RatingVsTMDB
 	ReleaseDecades           []DecadeRating
 	FavoriteDirectors        []RatedPerson
@@ -200,6 +201,17 @@ type RatingVsTMDB struct {
 	AverageTMDBRating  float64
 	AverageDifference  float64
 	ComparedMovieCount int64
+}
+
+type MovieRatingComparison struct {
+	ID              int64
+	Title           string
+	PosterPath      string
+	AverageRating   float64
+	TMDBScore       *float64
+	IMDbScore       *float64
+	RTCriticsScore  *float64
+	RTAudienceScore *float64
 }
 
 type DecadeRating struct {
