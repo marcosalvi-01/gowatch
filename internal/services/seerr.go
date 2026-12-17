@@ -381,11 +381,18 @@ func normalizeSeerrIntegration(baseURL, apiKey string) (models.SeerrIntegration,
 }
 
 func seerrEndpoint(baseURL, endpoint string) (string, error) {
-	apiURL, err := url.JoinPath(baseURL, seerrAPIPath, endpoint)
+	apiURL, err := url.Parse(baseURL)
 	if err != nil {
 		return "", fmt.Errorf("build Seerr API URL: %w", err)
 	}
-	return apiURL, nil
+	apiURL = apiURL.JoinPath(seerrAPIPath)
+	for segment := range strings.SplitSeq(endpoint, "/") {
+		if segment == "." || segment == ".." {
+			return "", fmt.Errorf("build Seerr API URL: invalid path segment %q", segment)
+		}
+		apiURL = apiURL.JoinPath(url.PathEscape(segment))
+	}
+	return apiURL.String(), nil
 }
 
 func seerrResponseError(action string, response *http.Response) error {

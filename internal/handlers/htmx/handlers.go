@@ -735,7 +735,7 @@ func (h *Handlers) RenderSeerrMovieAction(w http.ResponseWriter, r *http.Request
 		if configuration.BaseURL == "" {
 			actionState = seerrStateUnavailable
 		} else {
-			seerrURL, err = url.JoinPath(configuration.BaseURL, "movie", strconv.FormatInt(movieID, 10))
+			seerrURL, err = url.JoinPath(configuration.BaseURL, "movie", url.PathEscape(strconv.FormatInt(movieID, 10)))
 			if err != nil {
 				log.Warn("failed to build Seerr movie URL", "movieID", movieID, "error", err)
 				actionState = seerrStateUnavailable
