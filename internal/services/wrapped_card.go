@@ -391,30 +391,32 @@ func (c *wrappedCardCanvas) person(label, name, path, detail string, y int) {
 
 func (c *wrappedCardCanvas) stars(score float64, x, y int) {
 	score = min(5, max(0, score))
+	rasterizer := vector.NewRasterizer(40, 40)
+	for point := range 10 {
+		angle := -math.Pi/2 + float64(point)*math.Pi/5
+		radius := 8.0
+		if point%2 == 0 {
+			radius = 19
+		}
+		px := float32(20 + math.Cos(angle)*radius)
+		py := float32(20 + math.Sin(angle)*radius)
+		if point == 0 {
+			rasterizer.MoveTo(px, py)
+		} else {
+			rasterizer.LineTo(px, py)
+		}
+	}
+	rasterizer.ClosePath()
+	mask := image.NewAlpha(image.Rect(0, 0, 40, 40))
+	rasterizer.Draw(mask, mask.Bounds(), image.White, image.Point{})
 	for star := range 5 {
-		rasterizer := vector.NewRasterizer(40, 40)
-		for point := range 10 {
-			angle := -math.Pi/2 + float64(point)*math.Pi/5
-			radius := 8.0
-			if point%2 == 0 {
-				radius = 19
-			}
-			px := float32(20 + math.Cos(angle)*radius)
-			py := float32(20 + math.Sin(angle)*radius)
-			if point == 0 {
-				rasterizer.MoveTo(px, py)
-			} else {
-				rasterizer.LineTo(px, py)
-			}
-		}
-		rasterizer.ClosePath()
 		bounds := image.Rect(x+star*48, y, x+star*48+40, y+40)
-		rasterizer.Draw(c.image, bounds, image.NewUniform(wrappedCardSurface), image.Point{})
+		colors := image.NewRGBA(mask.Bounds())
+		draw.Draw(colors, colors.Bounds(), image.NewUniform(wrappedCardSurface), image.Point{}, draw.Src)
 		fraction := min(1, max(0, score-float64(star)))
-		if fraction > 0 {
-			fill := image.Rect(bounds.Min.X, bounds.Min.Y, bounds.Min.X+int(math.Round(40*fraction)), bounds.Max.Y)
-			rasterizer.Draw(c.image, fill, image.NewUniform(wrappedCardText), image.Point{})
-		}
+		fill := image.Rect(0, 0, int(math.Round(40*fraction)), 40)
+		draw.Draw(colors, fill, image.NewUniform(wrappedCardText), image.Point{}, draw.Src)
+		draw.DrawMask(c.image, bounds, colors, image.Point{}, mask, image.Point{}, draw.Over)
 	}
 	c.text(fmt.Sprintf("%.1f/5", score), x+260, y+30, 28, false, wrappedCardMuted)
 }
