@@ -273,6 +273,7 @@ func (h *Handlers) GetSidebar(w http.ResponseWriter, r *http.Request) {
 		Collapsed:    collapsed,
 		ListsOpen:    listsOpen,
 		WatchedCount: count,
+		WrappedYear:  common.WrappedYear(time.Now()),
 		Lists:        lists,
 		Watchlist:    watchlist,
 		User:         user,
@@ -1079,6 +1080,11 @@ func sidebarCurrentPageFromPath(path string) string {
 	}
 
 	parts := strings.Split(strings.Trim(path, "/"), "/")
+	if len(parts) == 2 && parts[0] == "wrapped" {
+		if year, err := strconv.Atoi(parts[1]); err == nil && year > 0 && year <= 9999 {
+			return "wrapped"
+		}
+	}
 	if len(parts) == 2 && parts[0] == "list" {
 		listID, err := strconv.ParseInt(parts[1], 10, 64)
 		if err == nil && listID > 0 {

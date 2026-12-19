@@ -879,6 +879,137 @@ WHERE
     );
 
 -- Watched stats.
+-- name: GetWrappedWatches :many
+SELECT
+    movie.id AS movie_id,
+    movie.title,
+    movie.poster_path,
+    watched.watched_date,
+    movie.runtime AS runtime_minutes,
+    movie.release_date,
+    movie.original_language,
+    CAST(movie.vote_average / 2.0 AS REAL) AS tmdb_rating,
+    movie.vote_count,
+    watched.rating,
+    watched.watched_in_theater,
+    EXISTS (
+        SELECT
+            1
+        FROM
+            watched AS previous
+        WHERE
+            previous.user_id = watched.user_id
+            AND previous.movie_id = watched.movie_id
+            AND previous.watched_date < watched.watched_date
+    ) AS previously_seen
+FROM
+    watched
+    JOIN movie ON watched.movie_id = movie.id
+WHERE
+    watched.user_id = ?
+    AND watched.watched_date >= ?
+    AND watched.watched_date < ?
+ORDER BY
+    watched.watched_date,
+    watched.id;
+
+-- name: GetWrappedGenres :many
+SELECT
+    genre.name,
+    COUNT(*) AS count
+FROM
+    watched
+    JOIN genre_movie ON genre_movie.movie_id = watched.movie_id
+    JOIN genre ON genre.id = genre_movie.genre_id
+WHERE
+    watched.user_id = ?
+    AND watched.watched_date >= ?
+    AND watched.watched_date < ?
+GROUP BY
+    genre.id,
+    genre.name
+ORDER BY
+    count DESC,
+    genre.name ASC;
+
+-- name: GetWrappedMoviePeople :many
+WITH watched_movies AS (
+    SELECT
+        DISTINCT movie_id
+    FROM
+        watched
+    WHERE
+        user_id = ?
+        AND watched_date >= ?
+        AND watched_date < ?
+)
+SELECT
+    "cast".movie_id,
+    "cast".person_id,
+    'actor' AS role
+FROM
+    "cast"
+    JOIN watched_movies ON watched_movies.movie_id = "cast".movie_id
+UNION
+SELECT
+    crew.movie_id,
+    crew.person_id,
+    'director' AS role
+FROM
+    crew
+    JOIN watched_movies ON watched_movies.movie_id = crew.movie_id
+WHERE
+    crew.job = 'Director';
+
+-- name: GetWrappedActors :many
+SELECT
+    person.id,
+    person.name,
+    person.profile_path,
+    person.gender,
+    COUNT(DISTINCT watched.id) AS watch_count
+FROM
+    watched
+    JOIN "cast" ON watched.movie_id = "cast".movie_id
+    JOIN person ON "cast".person_id = person.id
+WHERE
+    watched.user_id = ?
+    AND watched.watched_date >= ?
+    AND watched.watched_date < ?
+GROUP BY
+    person.id,
+    person.name,
+    person.profile_path,
+    person.gender
+ORDER BY
+    watch_count DESC,
+    person.name ASC,
+    person.id ASC;
+
+-- name: GetWrappedDirectors :many
+SELECT
+    person.id,
+    person.name,
+    person.profile_path,
+    COUNT(DISTINCT watched.id) AS watch_count
+FROM
+    watched
+    JOIN crew ON watched.movie_id = crew.movie_id
+    JOIN person ON crew.person_id = person.id
+WHERE
+    watched.user_id = ?
+    AND watched.watched_date >= ?
+    AND watched.watched_date < ?
+    AND crew.job = 'Director'
+GROUP BY
+    person.id,
+    person.name,
+    person.profile_path
+ORDER BY
+    watch_count DESC,
+    person.name ASC,
+    person.id ASC;
+
 -- name: GetStudioStats :many
 WITH watched_movies AS (
     SELECT

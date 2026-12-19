@@ -38,6 +38,11 @@ type DB interface {
 	GetWatchedDates(ctx context.Context, userID int64) ([]time.Time, error)
 
 	// Watched stats.
+	GetWrappedWatches(ctx context.Context, userID int64, startDate, endDate time.Time) ([]models.WrappedWatch, error)
+	GetWrappedMoviePeople(ctx context.Context, userID int64, startDate, endDate time.Time) ([]models.WrappedMoviePerson, error)
+	GetWrappedGenres(ctx context.Context, userID int64, startDate, endDate time.Time) ([]models.GenreCount, error)
+	GetWrappedActors(ctx context.Context, userID int64, startDate, endDate time.Time) ([]models.TopActor, error)
+	GetWrappedDirectors(ctx context.Context, userID int64, startDate, endDate time.Time) ([]models.TopCrewMember, error)
 	GetStudioStats(ctx context.Context, userID int64) ([]models.StudioStats, error)
 	GetTotalWatchedStats(ctx context.Context, userID int64) (*models.TotalStats, error)
 	GetWatchedStatsPerMonthLastYear(ctx context.Context, userID int64) ([]models.PeriodStats, error)

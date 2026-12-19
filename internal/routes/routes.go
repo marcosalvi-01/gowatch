@@ -48,6 +48,10 @@ func NewRouter(
 	})
 
 	log.Debug("registering pages routes")
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.AuthMiddleware(*authService))
+		r.Get("/wrapped/{year}/cards/{theme}", images.WrappedCard(watchedService, tmdbImageService, static.GowatchIcon))
+	})
 	pagesHandlers := pages.NewHandlers(movieService, watchedService, listService, homeService, authService, seerrService)
 	r.Route("/", func(r chi.Router) {
 		r.Use(middleware.HTMLMiddleware)

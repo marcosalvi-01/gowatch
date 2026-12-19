@@ -24,6 +24,7 @@ type Props struct {
 	Collapsed    bool
 	ListsOpen    bool
 	WatchedCount int64
+	WrappedYear  int
 	Lists        []models.ListEntry
 	Watchlist    *models.List
 	User         *models.User
@@ -48,6 +49,9 @@ templ Sidebar(props Props) {
 					@watchedMenuItem(props.CurrentPage, props.WatchedCount)
 					@watchlistMenuItem(props.Watchlist, props.CurrentPage)
 					@statsMenuItem(props.CurrentPage)
+					if props.WrappedYear > 0 {
+						@wrappedMenuItem(props.CurrentPage, props.WrappedYear)
+					}
 					if props.User != nil && props.User.Admin {
 						@adminMenuItem(props.CurrentPage)
 					}
@@ -85,8 +89,10 @@ templ Sidebar(props Props) {
 							}
 							@dropdown.Separator()
 							{{ importAttrs := dialog.TriggerFor("import-data-dialog") }}
-							{{ delete(importAttrs, "data-slot")
-delete(importAttrs, "tabindex") }}
+							{{
+								delete(importAttrs, "data-slot")
+								delete(importAttrs, "tabindex")
+							}}
 							@dropdown.Item(dropdown.ItemProps{Attributes: utils.MergeAttributes(importAttrs, templ.Attributes{"data-sidebar-import-btn": "true"})}) {
 								<span class="flex items-center">
 									@icon.Import(icon.Props{Class: "mr-2 size-4"})
@@ -183,6 +189,26 @@ templ statsMenuItem(currentPage string) {
 		}) {
 			@icon.ChartBar(icon.Props{Class: "size-4"})
 			<span>Stats</span>
+		}
+	}
+}
+
+templ wrappedMenuItem(currentPage string, year int) {
+	@sidebar.MenuItem() {
+		@sidebar.MenuButton(sidebar.MenuButtonProps{
+			Tooltip:  "Wrapped",
+			IsActive: currentPage == "wrapped",
+			Attributes: templ.Attributes{
+				"data-nav-url": fmt.Sprintf("/wrapped/%d", year),
+				"hx-get":       fmt.Sprintf("/wrapped/%d", year),
+				"hx-target":    "#main-content",
+				"hx-swap":      "innerHTML show:#main-scroll-container:top",
+				"hx-push-url":  "true",
+			},
+			Class: "cursor-pointer",
+		}) {
+			@icon.Sparkles(icon.Props{Class: "size-4"})
+			<span>Wrapped</span>
 		}
 	}
 }

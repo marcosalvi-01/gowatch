@@ -1,0 +1,991 @@
+package pages
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"time"
+
+	"github.com/marcosalvi-01/gowatch/internal/models"
+	"github.com/marcosalvi-01/gowatch/internal/ui/shadcn/button"
+	"github.com/marcosalvi-01/gowatch/internal/ui/shadcn/icon"
+	"github.com/marcosalvi-01/gowatch/internal/utils"
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
+)
+
+type wrappedSlide struct {
+	kind  string
+	title string
+}
+
+templ Wrapped(stats *models.WrappedStats, playing bool) {
+	@Layout() {
+		@templ.Fragment("content") {
+			if playing {
+				@wrappedStory(stats)
+			} else {
+				@wrappedCover(stats)
+			}
+		}
+	}
+}
+
+templ WrappedEmpty(year int) {
+	@Layout() {
+		@templ.Fragment("content") {
+			<div class="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center text-center">
+				<div class="mb-5 rounded-lg bg-primary/10 p-3 text-primary">
+					@icon.Film(icon.Props{Class: "size-8"})
+				</div>
+				<h1 class="text-3xl font-bold leading-tight">{ fmt.Sprintf("%d Wrapped", year) }</h1>
+				<p class="mt-3 text-muted-foreground">No movies watched this year yet.</p>
+				@button.Button(button.Props{Href: "/watched", Variant: button.VariantOutline, Class: "mt-6"}) {
+					Go to Watched
+				}
+			</div>
+		}
+	}
+}
+
+templ wrappedCover(stats *models.WrappedStats) {
+	<div class="mx-auto max-w-6xl space-y-7 py-4">
+		<div class="grid items-center gap-6 rounded-lg border bg-card/40 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+			<div class="space-y-3">
+				<p class="text-sm font-semibold text-primary">Your year in movies</p>
+				<h1 class="text-3xl font-bold leading-tight sm:text-4xl">{ fmt.Sprintf("%d Wrapped", stats.Year) }</h1>
+				if stats.ThroughDate.Month() == time.December && stats.ThroughDate.Day() == 31 {
+					<p class="text-sm text-muted-foreground">Full year</p>
+				} else {
+					<p class="text-sm text-muted-foreground">{ "Year so far · Through " + stats.ThroughDate.Format("January 2") }</p>
+				}
+				<p class="max-w-md text-muted-foreground">Your watches, favorites, and movie habits from the year.</p>
+				@button.Button(button.Props{
+					Variant: button.VariantDefault,
+					Class:   "mt-2",
+					Attributes: templ.Attributes{
+						"data-wrapped-play": "",
+						"hx-get":            fmt.Sprintf("/wrapped/%d?play=1", stats.Year),
+						"hx-target":         "#main-content",
+						"hx-swap":           "innerHTML show:#main-scroll-container:top",
+						"hx-push-url":       "true",
+					},
+				}) {
+					@icon.Play(icon.Props{Class: "mr-2 size-4"})
+					Play your Wrapped
+				}
+			</div>
+			<div class="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3" aria-label="Posters from your year">
+				for _, movie := range latestWrappedPosters(stats.Watches) {
+					<div class="aspect-[2/3] overflow-hidden rounded-md bg-muted">
+						if movie.PosterPath != "" {
+							<img
+								src={ utils.TMDBImageURL("w342", movie.PosterPath) }
+								alt={ movie.Title }
+								loading="lazy"
+								class="h-full w-full object-cover"
+							/>
+						} else {
+							<div class="flex h-full items-center justify-center text-muted-foreground">
+								@icon.Film(icon.Props{Class: "size-8"})
+							</div>
+						}
+					</div>
+				}
+			</div>
+		</div>
+	</div>
+}
+
+templ wrappedStory(stats *models.WrappedStats) {
+	{{ slides := wrappedSlides(stats) }}
+	<div
+		class="fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden bg-background outline-none md:overflow-hidden"
+		data-wrapped-story
+		role="dialog"
+		aria-modal="true"
+		aria-label={ fmt.Sprintf("%d Wrapped story", stats.Year) }
+		tabindex="-1"
+	>
+		<header class="flex shrink-0 items-center gap-3 border-b px-4 py-3 sm:px-6">
+			<div class="flex flex-1 gap-1" role="group" aria-label="Wrapped progress">
+				for i, slide := range slides {
+					<button
+						type="button"
+						class="h-1.5 flex-1 rounded-full bg-muted transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+						aria-label={ fmt.Sprintf("Go to slide %d: %s", i+1, slide.title) }
+						data-wrapped-go={ fmt.Sprint(i) }
+					></button>
+				}
+			</div>
+			<span class="sr-only" data-wrapped-position aria-live="polite"></span>
+			<a
+				href={ templ.SafeURL(fmt.Sprintf("/wrapped/%d", stats.Year)) }
+				hx-get={ fmt.Sprintf("/wrapped/%d", stats.Year) }
+				hx-target="#main-content"
+				hx-swap="innerHTML show:#main-scroll-container:top"
+				hx-push-url="true"
+				class="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+				aria-label="Exit Wrapped"
+				data-wrapped-exit
+			>
+				@icon.X(icon.Props{Class: "size-5"})
+			</a>
+		</header>
+		<div class="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col overflow-y-auto px-12 py-4 sm:px-16 md:min-h-0 md:overflow-hidden">
+			<div class="relative flex flex-1 flex-col justify-center md:min-h-0" data-wrapped-stage>
+				for i, slide := range slides {
+					<section
+						class="rounded-lg border bg-card/40 p-5 sm:p-6 md:absolute md:left-1/2 md:top-1/2 md:w-full"
+						data-wrapped-slide={ fmt.Sprint(i) }
+						hidden?={ i > 0 }
+						aria-label={ slide.title }
+					>
+						<p class="text-sm font-medium text-muted-foreground">{ fmt.Sprintf("%d Wrapped", stats.Year) }</p>
+						<h1 class="mt-2 text-2xl font-semibold leading-tight sm:text-3xl">{ slide.title }</h1>
+						if slide.kind == "overview" || slide.kind == "genres" || slide.kind == "actors" || slide.kind == "favorites" {
+							<div class="mt-3 flex gap-1.5" aria-hidden="true">
+								for step := range 3 {
+									<span class="size-1.5 rounded-full bg-muted" data-wrapped-dot={ fmt.Sprint(step) }></span>
+								}
+							</div>
+						}
+						<div class="mt-6">
+							@wrappedSlideContent(slide.kind, stats)
+						</div>
+					</section>
+				}
+			</div>
+		</div>
+		<nav aria-label="Story navigation">
+			@button.Button(button.Props{
+				Variant:    button.VariantGhost,
+				Class:      "fixed left-0.5 top-1/2 z-10 size-11 -translate-y-1/2 rounded-full bg-background/90 sm:left-3",
+				Attributes: templ.Attributes{"data-wrapped-prev": "", "title": "Back"},
+			}) {
+				@icon.ChevronLeft(icon.Props{Class: "size-5"})
+				<span class="sr-only">Back</span>
+			}
+			@button.Button(button.Props{
+				Variant:    button.VariantGhost,
+				Class:      "fixed right-0.5 top-1/2 z-10 size-11 -translate-y-1/2 rounded-full bg-background/90 sm:right-3",
+				Attributes: templ.Attributes{"data-wrapped-next": ""},
+			}) {
+				<span class="sr-only" data-wrapped-next-label>Next</span>
+				@icon.ChevronRight(icon.Props{Class: "size-5"})
+			}
+		</nav>
+	</div>
+}
+
+templ wrappedSlideContent(kind string, stats *models.WrappedStats) {
+	if kind == "opening" && len(stats.Watches) > 0 {
+		{{ movie := stats.Watches[0] }}
+		@wrappedSpotlight(movie.Title, movie.PosterPath, false) {
+			<p class="text-lg text-muted-foreground">{ "Your first logged watch of the year · " + movie.WatchedDate.Format("January 2") }</p>
+			if movie.Rating != nil {
+				@ratingGapStars("You", *movie.Rating)
+			}
+		}
+	} else if kind == "marathon" && stats.PeakDay != nil {
+		<p class="text-xl">
+			On <strong>{ stats.PeakDay.Date.Format("January 2") }</strong>,
+			you watched <strong>{ fmt.Sprintf("%d movies", stats.PeakDay.Count) }</strong>.
+		</p>
+		<div class="mt-5 grid gap-3 sm:grid-cols-2">
+			for _, movie := range wrappedDayWatches(stats.Watches, stats.PeakDay.Date) {
+				@wrappedMovieTile("Part of your busiest day", movie)
+			}
+		</div>
+	} else if kind == "overview" {
+		<div data-wrapped-beat="0">
+			<p class="text-xl text-muted-foreground">You made time for movies.</p>
+			<p class="mt-3 text-sm text-muted-foreground">How many times did you press play?</p>
+		</div>
+		<div data-wrapped-beat="1" hidden>
+			<p class="text-6xl font-bold tabular-nums sm:text-7xl">{ fmt.Sprint(stats.TotalWatches) }</p>
+			<p class="mt-3 text-xl">watches this year.</p>
+		</div>
+		<div data-wrapped-beat="2" hidden>
+			<p class="text-xl leading-relaxed">
+				<strong>{ fmt.Sprintf("%d watches", stats.TotalWatches) }</strong>.
+				That’s <strong>{ formatRuntimeMinutes(int64(math.Round(stats.TotalHours*60))) }</strong>
+				across <strong>{ fmt.Sprintf("%d different movies", stats.UniqueMovies) }</strong>.
+			</p>
+			@wrappedPosterStrip(stats.Watches)
+		</div>
+	} else if kind == "month" {
+		<div class="grid grid-cols-6 items-end gap-2 sm:grid-cols-12">
+			for _, month := range stats.MonthlyWatches {
+				<div class="flex flex-col items-center gap-2">
+					<span class="text-xs tabular-nums text-muted-foreground">{ fmt.Sprint(month.Count) }</span>
+					<div class="flex h-40 w-full items-end rounded-md bg-background/60 p-1">
+						<div
+							class={ "w-full rounded-sm transition-[height] motion-reduce:transition-none", templ.KV("bg-primary", month.Period == stats.PeakMonth.Period), templ.KV("bg-primary/30", month.Period != stats.PeakMonth.Period) }
+							style={ fmt.Sprintf("height: %d%%", wrappedMonthPercent(month.Count, stats.MonthlyWatches)) }
+						></div>
+					</div>
+					<span class="text-[10px] text-muted-foreground">{ month.Period[:3] }</span>
+				</div>
+			}
+		</div>
+		<p class="mt-6 text-xl">Your busiest month was <strong>{ stats.PeakMonth.Period }</strong> with <strong>{ fmt.Sprintf("%d watches", stats.PeakMonth.Count) }</strong>.</p>
+		@wrappedPosterStrip(wrappedMonthWatches(stats.Watches, stats.PeakMonth.Period))
+	} else if kind == "streak" {
+		<div class="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-12">
+			@wrappedBigNumber(fmt.Sprintf("%d", stats.LongestStreak.LongestDays), "days in a row")
+			if stats.LongestStreak.LongestStart != nil && stats.LongestStreak.LongestEnd != nil {
+				<p class="text-lg text-muted-foreground">{ stats.LongestStreak.LongestStart.Format("Jan 2") } – { stats.LongestStreak.LongestEnd.Format("Jan 2") }</p>
+			}
+		</div>
+		if stats.LongestStreak.LongestStart != nil {
+			<div class="mt-5 grid grid-cols-7 gap-2 sm:grid-cols-[repeat(15,minmax(0,1fr))]">
+				for _, day := range wrappedStreakDates(stats.LongestStreak) {
+					if day.IsZero() {
+						<div class="flex items-center justify-center text-xs text-muted-foreground" aria-label={ fmt.Sprintf("%d more days", stats.LongestStreak.LongestDays-14) }>
+							…
+						</div>
+					} else {
+						<div class="rounded-md border border-primary/20 bg-primary/10 px-1 py-2 text-center" title={ day.Format("January 2, 2006") }>
+							<p class="text-[10px] text-muted-foreground">{ day.Format("Mon") }</p>
+							<p class="text-sm font-semibold tabular-nums">{ day.Format("2") }</p>
+						</div>
+					}
+				}
+			</div>
+		}
+		@wrappedPosterStrip(wrappedStreakWatches(stats.Watches, stats.LongestStreak))
+	} else if kind == "theater" {
+		{{ total := stats.TheaterWatches + stats.HomeWatches }}
+		<div class="grid gap-5 sm:grid-cols-2">
+			<div class="space-y-3">
+				@icon.Ticket(icon.Props{Class: "size-5 text-muted-foreground"})
+				@wrappedBigNumber(fmt.Sprintf("%d", stats.TheaterWatches), "theater watches")
+				@wrappedPosterStrip(wrappedLocationWatches(stats.Watches, true))
+			</div>
+			<div class="space-y-3">
+				@icon.Sofa(icon.Props{Class: "size-5 text-muted-foreground"})
+				@wrappedBigNumber(fmt.Sprintf("%d", stats.HomeWatches), "at home")
+				@wrappedPosterStrip(wrappedLocationWatches(stats.Watches, false))
+			</div>
+		</div>
+		<div class="mt-5 flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={ fmt.Sprintf("%s theater, %s home", wrappedShare(stats.TheaterWatches, total), wrappedShare(stats.HomeWatches, total)) }>
+			<div class="h-full bg-primary" style={ fmt.Sprintf("width: %s", wrappedShare(stats.TheaterWatches, total)) }></div>
+		</div>
+		<div class="mt-2 flex justify-between text-sm text-muted-foreground">
+			<span>{ wrappedShare(stats.TheaterWatches, total) } theater</span>
+			<span>{ wrappedShare(stats.HomeWatches, total) } home</span>
+		</div>
+	} else if kind == "genres" {
+		<div data-wrapped-beat="0">
+			<p class="text-xl text-muted-foreground">One genre kept pulling you back…</p>
+		</div>
+		<div data-wrapped-beat="1" hidden>
+			if len(stats.Genres) > 0 {
+				<p class="text-4xl font-bold sm:text-5xl">{ stats.Genres[0].Name }</p>
+				<p class="mt-4 text-lg text-muted-foreground">{ fmt.Sprintf("%d of your watches featured this genre.", stats.Genres[0].Count) }</p>
+				@wrappedPosterStrip(wrappedGenreWatches(stats.Watches, stats.Genres[0].Name))
+			}
+		</div>
+		<div data-wrapped-beat="2" hidden>
+			@wrappedRankedGenres(stats.Genres, stats.Watches)
+		</div>
+	} else if kind == "languages" {
+		<div class="flex flex-col gap-6 sm:flex-row sm:items-end">
+			@wrappedBigNumber(fmt.Sprintf("%d", stats.LanguageCount), "original languages")
+			<div class="grid flex-1 gap-3">
+				for _, language := range stats.TopLanguages {
+					<div class="space-y-3 rounded-lg border bg-background/60 p-4">
+						<div class="flex items-center justify-between gap-4">
+							<span class="font-semibold">{ wrappedLanguageName(language.Language) }</span>
+							<span class="text-sm text-muted-foreground">{ fmt.Sprintf("%d watches", language.WatchCount) }</span>
+						</div>
+						@wrappedBar(language.WatchCount, stats.TotalWatches)
+						@wrappedPosterStrip(wrappedLanguageWatches(stats.Watches, language.Language))
+					</div>
+				}
+			</div>
+		</div>
+	} else if kind == "eras" {
+		<div class="space-y-8">
+			if stats.TopReleaseDecade > 0 {
+				@wrappedBigNumber(fmt.Sprintf("%ds", stats.TopReleaseDecade), "your most-watched movie era")
+			}
+			<div class="grid gap-4 sm:grid-cols-2">
+				if stats.OldestReleaseMovie != nil {
+					@wrappedMovieTile("Oldest movie", *stats.OldestReleaseMovie)
+				}
+				if stats.NewestReleaseMovie != nil {
+					@wrappedMovieTile("Newest movie", *stats.NewestReleaseMovie)
+				}
+			</div>
+		</div>
+	} else if kind == "actors" {
+		<div data-wrapped-beat="0">
+			<p class="text-xl text-muted-foreground">A familiar face followed you through the year…</p>
+		</div>
+		<div data-wrapped-beat="1" hidden>
+			if len(stats.Actors) > 0 {
+				@wrappedSpotlight(stats.Actors[0].Name, stats.Actors[0].ProfilePath, true) {
+					<p class="text-lg text-muted-foreground">{ fmt.Sprintf("You saw them in %d watches.", stats.Actors[0].WatchCount) }</p>
+				}
+				@wrappedPosterStrip(wrappedPersonWatches(stats.Watches, stats.Actors[0].ID, false))
+			}
+		</div>
+		<div data-wrapped-beat="2" hidden>
+			@wrappedPeople(stats.Actors, nil, stats.Watches)
+			@wrappedFavoritePerson(stats.FavoriteActor, stats.Watches, false)
+		</div>
+	} else if kind == "directors" {
+		@wrappedPeople(nil, stats.Directors, stats.Watches)
+		@wrappedFavoritePerson(stats.FavoriteDirector, stats.Watches, true)
+	} else if kind == "rewatches" {
+		<div class="flex flex-col gap-6 sm:flex-row sm:items-end">
+			@wrappedBigNumber(fmt.Sprintf("%d", stats.RewatchCount), "rewatches")
+			if stats.MostRewatchedMovie != nil {
+				@wrappedMovieTile("The movie you returned to most", models.WrappedWatch{
+					MovieID:    stats.MostRewatchedMovie.ID,
+					Title:      stats.MostRewatchedMovie.Title,
+					PosterPath: stats.MostRewatchedMovie.PosterPath,
+				}) {
+					<p class="mt-1 text-sm text-muted-foreground">{ fmt.Sprintf("%d watches this year", stats.MostRewatchedMovie.WatchCount) }</p>
+				}
+			}
+		</div>
+	} else if kind == "opinion" {
+		<div class="grid gap-4 sm:grid-cols-2">
+			if stats.MostAboveTMDB != nil {
+				@wrappedMovieTile("You rated this above TMDB", models.WrappedWatch{
+					MovieID:    stats.MostAboveTMDB.ID,
+					Title:      stats.MostAboveTMDB.Title,
+					PosterPath: stats.MostAboveTMDB.PosterPath,
+				}) {
+					<div class="mt-2 space-y-1 text-sm">
+						@ratingGapStars("You", stats.MostAboveTMDB.AverageRating)
+						@ratingGapStars("TMDB", *stats.MostAboveTMDB.TMDBScore/2)
+					</div>
+				}
+			}
+			if stats.MostBelowTMDB != nil {
+				@wrappedMovieTile("You rated this below TMDB", models.WrappedWatch{
+					MovieID:    stats.MostBelowTMDB.ID,
+					Title:      stats.MostBelowTMDB.Title,
+					PosterPath: stats.MostBelowTMDB.PosterPath,
+				}) {
+					<div class="mt-2 space-y-1 text-sm">
+						@ratingGapStars("You", stats.MostBelowTMDB.AverageRating)
+						@ratingGapStars("TMDB", *stats.MostBelowTMDB.TMDBScore/2)
+					</div>
+				}
+			}
+		</div>
+	} else if kind == "favorites" {
+		<div data-wrapped-beat="0">
+			<p class="text-xl text-muted-foreground">Some movies stayed with you.</p>
+			<p class="mt-3 text-sm text-muted-foreground">Here’s one of your highest-rated watches.</p>
+		</div>
+		<div data-wrapped-beat="1" hidden>
+			if len(stats.HighestRated) > 0 {
+				@wrappedSpotlight(stats.HighestRated[0].Title, stats.HighestRated[0].PosterPath, false) {
+					@ratingGapStars("You", stats.HighestRated[0].AverageRating)
+				}
+			}
+		</div>
+		<div data-wrapped-beat="2" hidden>
+			@wrappedTopRated(stats.HighestRated)
+		</div>
+	} else if kind == "recap" {
+		@wrappedCardGallery(stats)
+		@button.Button(button.Props{
+			Variant:    button.VariantOutline,
+			Class:      "mt-6",
+			Attributes: templ.Attributes{"data-wrapped-replay": ""},
+		}) {
+			Replay
+		}
+		@button.Button(button.Props{
+			Variant: button.VariantGhost,
+			Class:   "mt-6 ml-2",
+			Attributes: templ.Attributes{
+				"hx-get":      fmt.Sprintf("/wrapped/%d", stats.Year),
+				"hx-target":   "#main-content",
+				"hx-swap":     "innerHTML show:#main-scroll-container:top",
+				"hx-push-url": "true",
+			},
+		}) {
+			Back to Wrapped
+		}
+	}
+}
+
+templ wrappedCardGallery(stats *models.WrappedStats) {
+	<p class="mb-4 text-sm text-muted-foreground">Open a preview to view the full-size image and save it using your browser.</p>
+	<div class="grid grid-cols-1 items-start gap-4 md:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
+		for _, theme := range models.WrappedCardThemes(stats) {
+			{{ imageURL := fmt.Sprintf("/wrapped/%d/cards/%s.png", stats.Year, theme.ID) }}
+			<div class="min-w-0">
+				<a href={ templ.SafeURL(imageURL) } target="_blank" rel="noopener" class="block overflow-hidden rounded-lg border bg-muted focus-visible:outline-2 focus-visible:outline-ring" aria-label={ "Enlarge " + theme.Title }>
+					<img src={ imageURL } alt={ theme.Title } width="1080" height="1920" loading="lazy" class="aspect-[9/16] w-full object-contain"/>
+				</a>
+			</div>
+		}
+	</div>
+}
+
+templ wrappedBigNumber(value, label string) {
+	<div class="rounded-lg border bg-background/60 p-4 sm:p-5">
+		<div class="text-4xl font-bold tabular-nums sm:text-5xl">{ value }</div>
+		<div class="mt-2 text-sm text-muted-foreground">{ label }</div>
+	</div>
+}
+
+templ wrappedSpotlight(name, path string, person bool) {
+	<div class="flex flex-col items-center gap-5 text-center sm:flex-row sm:gap-8 sm:text-left">
+		<div class="aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-lg bg-muted sm:w-44">
+			if path != "" {
+				<img src={ utils.TMDBImageURL("w342", path) } alt={ name } class="h-full w-full object-cover"/>
+			} else {
+				<div class="flex h-full items-center justify-center text-muted-foreground">
+					if person {
+						@icon.User(icon.Props{Class: "size-10"})
+					} else {
+						@icon.Film(icon.Props{Class: "size-10"})
+					}
+				</div>
+			}
+		</div>
+		<div class="min-w-0 space-y-4">
+			<p class="text-3xl font-bold leading-tight sm:text-4xl">{ name }</p>
+			{ children... }
+		</div>
+	</div>
+}
+
+templ wrappedRankedGenres(genres []models.GenreCount, watches []models.WrappedWatch) {
+	<div class="space-y-3">
+		for i := range genres {
+			<div class={ "rounded-lg border bg-background/60 p-4 sm:p-5", templ.KV("border-primary/30 bg-muted/50", i == 0) }>
+				<div class="text-sm text-muted-foreground">{ fmt.Sprintf("#%d", i+1) }</div>
+				<div class={ "mt-2 font-semibold", templ.KV("text-2xl", i == 0), templ.KV("text-xl", i > 0) }>{ genres[i].Name }</div>
+				<div class="mt-2 text-sm text-muted-foreground">{ fmt.Sprintf("%d watches", genres[i].Count) }</div>
+				<div class="mt-3">
+					@wrappedBar(genres[i].Count, genres[0].Count)
+				</div>
+				@wrappedPosterStrip(wrappedGenreWatches(watches, genres[i].Name))
+			</div>
+		}
+	</div>
+}
+
+templ wrappedPeople(actors []models.TopActor, directors []models.TopCrewMember, watches []models.WrappedWatch) {
+	<div class="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
+		if actors != nil {
+			for i, person := range actors {
+				<div class="space-y-2">
+					@wrappedPerson(i+1, person.Name, person.ProfilePath, person.WatchCount)
+					@wrappedPosterStrip(wrappedPersonWatches(watches, person.ID, false))
+				</div>
+			}
+		} else {
+			for i, person := range directors {
+				<div class="space-y-2">
+					@wrappedPerson(i+1, person.Name, person.ProfilePath, person.WatchCount)
+					@wrappedPosterStrip(wrappedPersonWatches(watches, person.ID, true))
+				</div>
+			}
+		}
+	</div>
+}
+
+templ wrappedFavoritePerson(person *models.RatedPerson, watches []models.WrappedWatch, director bool) {
+	if person != nil {
+		<div class="mt-4 space-y-3 border-t pt-4">
+			<p class="text-sm font-semibold">
+				if director {
+					Highest-rated director this year
+				} else {
+					Highest-rated actor this year
+				}
+			</p>
+			<div class="flex flex-wrap items-center gap-4">
+				@wrappedMedia(person.ProfilePath, person.Name, true)
+				<div class="space-y-2">
+					<p class="text-xl font-semibold">{ person.Name }</p>
+					@ratingGapStars("You", person.AverageRating)
+					<p class="text-xs text-muted-foreground">{ fmt.Sprintf("Across %d distinct rated movies · movies weighted equally", person.RatedMovieCount) }</p>
+				</div>
+				@wrappedPosterStrip(wrappedPersonWatches(watches, person.ID, director))
+			</div>
+		</div>
+	}
+}
+
+templ wrappedPerson(rank int, name, profilePath string, watches int64) {
+	<div class={ "flex items-center gap-4 rounded-lg border bg-background/60 p-4", templ.KV("border-primary/30 bg-muted/50", rank == 1) }>
+		@wrappedMedia(profilePath, name, true)
+		<div class="min-w-0">
+			<p class="text-sm text-muted-foreground">{ fmt.Sprintf("#%d", rank) }</p>
+			<p class={ "mt-2 font-semibold", templ.KV("text-xl", rank == 1), templ.KV("text-base", rank > 1) }>{ name }</p>
+			<p class="mt-2 text-sm text-muted-foreground">{ fmt.Sprintf("%d watches", watches) }</p>
+		</div>
+	</div>
+}
+
+templ wrappedMovieTile(label string, movie models.WrappedWatch) {
+	<a
+		href={ templ.SafeURL(movieHref(movie.MovieID)) }
+		{ movieNav(movie.MovieID)... }
+		class="flex flex-wrap items-center gap-4 rounded-lg border bg-background/60 p-3 text-left transition-colors hover:bg-muted/50"
+	>
+		@wrappedMedia(movie.PosterPath, movie.Title, false)
+		<div class="min-w-0 flex-1 basis-48">
+			<p class="text-xs uppercase tracking-wide text-muted-foreground">{ label }</p>
+			<p class="mt-1 text-xl font-bold">{ movie.Title }</p>
+			if movie.ReleaseDate != nil {
+				<p class="mt-1 text-sm text-muted-foreground">{ fmt.Sprint(movie.ReleaseDate.Year()) }</p>
+			}
+			{ children... }
+		</div>
+	</a>
+}
+
+templ wrappedTopRated(movies []models.RatedMovie) {
+	<div class="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))]">
+		for i, movie := range movies {
+			<a
+				href={ templ.SafeURL(movieHref(movie.ID)) }
+				{ movieNav(movie.ID)... }
+				class={ "flex flex-wrap items-center gap-3 rounded-lg border bg-background/60 p-3 transition-colors hover:bg-muted/50", templ.KV("border-primary/30 bg-muted/50", i == 0) }
+			>
+				<div class="text-2xl font-semibold text-primary">{ fmt.Sprintf("#%d", i+1) }</div>
+				@wrappedMedia(movie.PosterPath, movie.Title, false)
+				<div class="min-w-0 flex-1 basis-48">
+					<p class={ "line-clamp-2 font-semibold", templ.KV("text-lg", i == 0) }>{ movie.Title }</p>
+					<div class="mt-2 text-sm text-muted-foreground">
+						@ratingGapStars("You", movie.AverageRating)
+					</div>
+				</div>
+			</a>
+		}
+	</div>
+}
+
+templ wrappedMedia(path, title string, person bool) {
+	<div class="h-24 w-16 shrink-0 overflow-hidden rounded-md bg-muted">
+		if path != "" {
+			<img src={ utils.TMDBImageURL("w185", path) } alt={ title } loading="lazy" class="h-full w-full object-cover"/>
+		} else {
+			<div class="flex h-full items-center justify-center text-muted-foreground">
+				if person {
+					@icon.User(icon.Props{Class: "size-8"})
+				} else {
+					@icon.Film(icon.Props{Class: "size-8"})
+				}
+			</div>
+		}
+	</div>
+}
+
+templ wrappedPosterStrip(watches []models.WrappedWatch) {
+	{{ posters := distinctWrappedPosters(watches) }}
+	if len(posters) > 0 {
+		<div class="@container mt-3 w-full min-w-0" aria-label="Movies from this part of your year">
+			@wrappedPosterRow(posters, 2, "grid grid-cols-2 gap-2 @min-[216px]:hidden")
+			@wrappedPosterRow(posters, 3, "hidden grid-cols-3 gap-2 @min-[216px]:grid @min-[288px]:hidden")
+			@wrappedPosterRow(posters, 4, "hidden grid-cols-4 gap-2 @min-[288px]:grid @min-[432px]:hidden")
+			@wrappedPosterRow(posters, 6, "hidden grid-cols-6 gap-2 @min-[432px]:grid @min-[576px]:hidden")
+			@wrappedPosterRow(posters, 8, "hidden grid-cols-8 gap-2 @min-[576px]:grid @min-[864px]:hidden")
+			@wrappedPosterRow(posters, 12, "hidden grid-cols-12 gap-2 @min-[864px]:grid")
+		</div>
+	}
+}
+
+templ wrappedPosterRow(posters []models.WrappedWatch, capacity int, class string) {
+	{{ visible, remaining := wrappedPosterCounts(len(posters), capacity) }}
+	<div class={ class }>
+		for _, movie := range posters[:visible] {
+			<a href={ templ.SafeURL(movieHref(movie.MovieID)) } { movieNav(movie.MovieID)... } class="aspect-[2/3] overflow-hidden rounded-md bg-muted focus-visible:outline-2 focus-visible:outline-ring" title={ movie.Title }>
+				if movie.PosterPath != "" {
+					<img src={ utils.TMDBImageURL("w185", movie.PosterPath) } alt={ movie.Title } loading="lazy" class="h-full w-full object-cover"/>
+				} else {
+					<div class="flex h-full items-center justify-center text-muted-foreground" aria-label={ movie.Title }>
+						@icon.Film(icon.Props{Class: "size-5"})
+					</div>
+				}
+			</a>
+		}
+		if remaining > 0 {
+			<div class="flex aspect-[2/3] flex-col items-center justify-center rounded-md border bg-muted/50 px-1 text-center" aria-label={ fmt.Sprintf("%d more distinct movies", remaining) }>
+				<span class="text-lg font-semibold tabular-nums">{ fmt.Sprintf("+%d", remaining) }</span>
+				<span class="text-xs text-muted-foreground">more</span>
+			</div>
+		}
+	</div>
+}
+
+func wrappedPosterCounts(total, capacity int) (visible, remaining int) {
+	if total <= capacity {
+		return total, 0
+	}
+	visible = max(0, capacity-1)
+	return visible, total - visible
+}
+
+templ wrappedBar(count, total int64) {
+	<div class="h-2 overflow-hidden rounded-full bg-muted">
+		<div class="h-full rounded-full bg-primary/60" style={ fmt.Sprintf("width: %s", wrappedShare(count, total)) }></div>
+	</div>
+}
+
+func wrappedShare(count, total int64) string {
+	if total <= 0 {
+		return "0%"
+	}
+	return fmt.Sprintf("%.2f%%", min(100, max(0, float64(count)/float64(total)*100)))
+}
+
+func wrappedMonthWatches(watches []models.WrappedWatch, month string) []models.WrappedWatch {
+	var matches []models.WrappedWatch
+	for _, watch := range watches {
+		if watch.WatchedDate.Month().String() == month {
+			matches = append(matches, watch)
+		}
+	}
+	return matches
+}
+
+func wrappedDayWatches(watches []models.WrappedWatch, day time.Time) []models.WrappedWatch {
+	var matches []models.WrappedWatch
+	for _, watch := range watches {
+		if watch.WatchedDate.Format("2006-01-02") == day.Format("2006-01-02") {
+			matches = append(matches, watch)
+		}
+	}
+	return matches
+}
+
+func wrappedStreakWatches(watches []models.WrappedWatch, streak models.StreakStats) []models.WrappedWatch {
+	var matches []models.WrappedWatch
+	if streak.LongestStart == nil || streak.LongestEnd == nil {
+		return matches
+	}
+	start, end := streak.LongestStart.Format("2006-01-02"), streak.LongestEnd.Format("2006-01-02")
+	for _, watch := range watches {
+		day := watch.WatchedDate.Format("2006-01-02")
+		if day >= start && day <= end {
+			matches = append(matches, watch)
+		}
+	}
+	return matches
+}
+
+func wrappedLocationWatches(watches []models.WrappedWatch, theater bool) []models.WrappedWatch {
+	var matches []models.WrappedWatch
+	for _, watch := range watches {
+		if watch.InTheaters == theater {
+			matches = append(matches, watch)
+		}
+	}
+	return matches
+}
+
+func wrappedGenreWatches(watches []models.WrappedWatch, name string) []models.WrappedWatch {
+	var matches []models.WrappedWatch
+	for _, watch := range watches {
+		for _, genre := range watch.Genres {
+			if genre.Name == name {
+				matches = append(matches, watch)
+				break
+			}
+		}
+	}
+	return matches
+}
+
+func wrappedLanguageWatches(watches []models.WrappedWatch, code string) []models.WrappedWatch {
+	var matches []models.WrappedWatch
+	for _, watch := range watches {
+		if watch.OriginalLanguage == code {
+			matches = append(matches, watch)
+		}
+	}
+	return matches
+}
+
+func wrappedPersonWatches(watches []models.WrappedWatch, id int64, director bool) []models.WrappedWatch {
+	var matches []models.WrappedWatch
+	for _, watch := range watches {
+		ids := watch.ActorIDs
+		if director {
+			ids = watch.DirectorIDs
+		}
+		if slices.Contains(ids, id) {
+			matches = append(matches, watch)
+		}
+	}
+	return matches
+}
+
+func wrappedStreakDates(streak models.StreakStats) []time.Time {
+	if streak.LongestStart == nil || streak.LongestDays <= 0 {
+		return nil
+	}
+	dates := make([]time.Time, 0, min(streak.LongestDays, 15))
+	appendDates := func(start, end int64) {
+		for offset := range end - start {
+			dates = append(dates, streak.LongestStart.AddDate(0, 0, int(start+offset)))
+		}
+	}
+	if streak.LongestDays > 14 {
+		appendDates(0, 7)
+		dates = append(dates, time.Time{})
+		appendDates(streak.LongestDays-7, streak.LongestDays)
+	} else {
+		appendDates(0, streak.LongestDays)
+	}
+	return dates
+}
+
+func wrappedLanguageName(code string) string {
+	if tag, err := language.Parse(code); err == nil && tag != language.Und {
+		return display.English.Languages().Name(tag)
+	}
+	return code
+}
+
+func latestWrappedPosters(watches []models.WrappedWatch) []models.WrappedWatch {
+	posters := distinctWrappedPosters(watches)
+	return posters[:min(len(posters), 12)]
+}
+
+func distinctWrappedPosters(watches []models.WrappedWatch) []models.WrappedWatch {
+	seen := make(map[int64]struct{}, len(watches))
+	posters := make([]models.WrappedWatch, 0, len(watches))
+	for _, watch := range slices.Backward(watches) {
+		if _, ok := seen[watch.MovieID]; ok {
+			continue
+		}
+		seen[watch.MovieID] = struct{}{}
+		posters = append(posters, watch)
+	}
+	return posters
+}
+
+func wrappedSlides(stats *models.WrappedStats) []wrappedSlide {
+	var slides []wrappedSlide
+	if len(stats.Watches) > 0 {
+		slides = append(slides, wrappedSlide{kind: "opening", title: "Your opening scene"})
+	}
+	slides = append(slides, []wrappedSlide{
+		{kind: "overview", title: "You pressed play…"},
+		{kind: "month", title: "Your movie era peaked in…"},
+	}...)
+	if stats.PeakDay != nil && stats.PeakDay.Count >= 2 {
+		slides = append(slides, wrappedSlide{kind: "marathon", title: "One day, a whole lineup"})
+	}
+	if stats.LongestStreak.LongestDays >= 2 {
+		slides = append(slides, wrappedSlide{kind: "streak", title: "You kept coming back"})
+	}
+	slides = append(slides, wrappedSlide{kind: "theater", title: "Your seat of choice"})
+	if len(stats.Genres) > 0 {
+		slides = append(slides, wrappedSlide{kind: "genres", title: "You had a type"})
+	}
+	if stats.LanguageCount >= 2 {
+		slides = append(slides, wrappedSlide{kind: "languages", title: "Your taste travelled"})
+	}
+	if stats.TopReleaseDecade > 0 || stats.OldestReleaseMovie != nil || stats.NewestReleaseMovie != nil {
+		slides = append(slides, wrappedSlide{kind: "eras", title: "Your cinematic time machine"})
+	}
+	if stats.HasRelevantActor() {
+		slides = append(slides, wrappedSlide{kind: "actors", title: "Your familiar faces"})
+	}
+	if stats.HasRelevantDirector() {
+		slides = append(slides, wrappedSlide{kind: "directors", title: "Behind your favorite frames"})
+	}
+	if stats.RewatchCount >= 2 && stats.MostRewatchedMovie != nil {
+		slides = append(slides, wrappedSlide{kind: "rewatches", title: "Some movies deserved another watch"})
+	}
+	if stats.MostAboveTMDB != nil || stats.MostBelowTMDB != nil {
+		slides = append(slides, wrappedSlide{kind: "opinion", title: "You had your own opinion"})
+	}
+	if len(stats.HighestRated) > 0 {
+		slides = append(slides, wrappedSlide{kind: "favorites", title: "Your highest-rated movies"})
+	}
+	return append(slides, wrappedSlide{kind: "recap", title: "That was your year"})
+}
+
+func wrappedMonthPercent(count int64, months []models.PeriodCount) int {
+	var maxCount int64
+	for _, month := range months {
+		maxCount = max(maxCount, month.Count)
+	}
+	if maxCount == 0 || count == 0 {
+		return 0
+	}
+	return max(5, int(count*100/maxCount))
+}
+
+templ WrappedScript() {
+	<script>
+		(() => {
+			const cleanups = new Map();
+			function initializeWrapped(story) {
+				const focus = window.templ.focusManager.useFloatingFocusManager({
+					floating: story,
+					modal: true,
+					initialFocus: story,
+					returnFocus: () =>
+						document.querySelector("[data-wrapped-play]") ?? false,
+					restoreFocus: "popup",
+				});
+				const releaseScroll = window.templ.scrollLock.acquire(story);
+				const slides = [...story.querySelectorAll("[data-wrapped-slide]")];
+				const segments = [...story.querySelectorAll("[data-wrapped-go]")];
+				const position = story.querySelector("[data-wrapped-position]");
+				const previous = story.querySelector("[data-wrapped-prev]");
+				const next = story.querySelector("[data-wrapped-next]");
+				const replay = story.querySelector("[data-wrapped-replay]");
+				const stage = story.querySelector("[data-wrapped-stage]");
+				let current = 0;
+				let beat = 0;
+				function beats() {
+					return [...slides[current].querySelectorAll("[data-wrapped-beat]")];
+				}
+				function fitSlide() {
+					const slide = slides[current];
+					if (window.matchMedia("(min-width: 768px)").matches) {
+						const scale = Math.min(
+							1,
+							stage.clientHeight / Math.max(slide.offsetHeight, 1),
+						);
+						slide.style.transform = `translate(-50%, -50%) scale(${scale})`;
+					} else {
+						slide.style.transform = "";
+					}
+				}
+				const resizeObserver = new ResizeObserver(fitSlide);
+				resizeObserver.observe(stage);
+				slides.forEach((slide) => resizeObserver.observe(slide));
+				cleanups.set(story, () => {
+					resizeObserver.disconnect();
+					releaseScroll();
+					focus.unmount();
+				});
+				function update() {
+					const parts = beats();
+					parts.forEach((part, i) => {
+						part.hidden = i !== beat;
+					});
+					slides[current]
+						.querySelectorAll("[data-wrapped-dot]")
+						.forEach((dot, i) => {
+							dot.classList.toggle("bg-primary", i <= beat);
+							dot.classList.toggle("bg-muted", i > beat);
+						});
+					const hasReveal = beat < parts.length - 1;
+					position.textContent =
+						`Slide ${current + 1} of ${slides.length}` +
+						(parts.length ? `, reveal ${beat + 1} of ${parts.length}` : "");
+					previous.disabled = current === 0 && beat === 0;
+					const last = current === slides.length - 1 && !hasReveal;
+					next.querySelector("[data-wrapped-next-label]").textContent =
+						hasReveal ? "Reveal" : last ? "Close Wrapped" : "Next";
+					next.title = next.querySelector(
+						"[data-wrapped-next-label]",
+					).textContent;
+					if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+						const target = parts[beat] ?? slides[current];
+						target.animate([{ opacity: 0 }, { opacity: 1 }], {
+							duration: 180,
+							easing: "ease-out",
+						});
+					}
+					fitSlide();
+				}
+				function show(index) {
+					current = Math.max(0, Math.min(index, slides.length - 1));
+					beat = 0;
+					slides.forEach((slide, i) => {
+						slide.hidden = i !== current;
+					});
+					segments.forEach((segment, i) => {
+						segment.classList.toggle("bg-primary", i <= current);
+						segment.classList.toggle("bg-muted", i > current);
+						if (i === current) segment.setAttribute("aria-current", "step");
+						else segment.removeAttribute("aria-current");
+					});
+					story.querySelector("[data-wrapped-stage]").parentElement.scrollTop =
+						0;
+					update();
+				}
+				function advance() {
+					if (beat < beats().length - 1) {
+						beat++;
+						update();
+					} else if (current === slides.length - 1)
+						story.querySelector("[data-wrapped-exit]")?.click();
+					else show(current + 1);
+				}
+				function back() {
+					if (beat > 0) {
+						beat--;
+						update();
+					} else show(current - 1);
+				}
+				previous.addEventListener("click", back);
+				next.addEventListener("click", advance);
+				replay?.addEventListener("click", () => show(0));
+				segments.forEach((segment) => {
+					segment.addEventListener("click", () =>
+						show(Number(segment.dataset.wrappedGo)),
+					);
+				});
+				story.addEventListener("keydown", (event) => {
+					if (event.key === "ArrowLeft") {
+						event.preventDefault();
+						back();
+					}
+					if (event.key === "ArrowRight") {
+						event.preventDefault();
+						advance();
+					}
+					if (event.key === "Escape")
+						story.querySelector("[data-wrapped-exit]")?.click();
+				});
+				let touchStart = null;
+				story.addEventListener(
+					"touchstart",
+					(event) => {
+						touchStart = event.changedTouches[0] ?? null;
+					},
+					{ passive: true },
+				);
+				story.addEventListener(
+					"touchend",
+					(event) => {
+						if (touchStart === null) return;
+						const end = event.changedTouches[0] ?? touchStart;
+						const delta = end.clientX - touchStart.clientX;
+						const vertical = end.clientY - touchStart.clientY;
+						if (Math.abs(delta) > 50 && Math.abs(delta) > Math.abs(vertical)) {
+							if (delta < 0) advance();
+							else back();
+						}
+						touchStart = null;
+					},
+					{ passive: true },
+				);
+				show(0);
+			}
+			document.addEventListener("DOMContentLoaded", () => {
+				window.templ.lifecycle.register("[data-wrapped-story]", {
+					init: initializeWrapped,
+					destroy(story) {
+						cleanups.get(story)?.();
+						cleanups.delete(story);
+					},
+				});
+			});
+		})();
+	</script>
+}

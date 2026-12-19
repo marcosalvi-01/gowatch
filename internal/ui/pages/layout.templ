@@ -133,6 +133,7 @@ templ Scripts() {
 	@SidebarNavigationScript()
 	@watcheddate.Script()
 	@ThemeScript()
+	@WrappedScript()
 	<script defer src="/static/js/rating.js"></script>
 	<script defer src="/static/js/watched-filters.js"></script>
 	@moviecard.Script()
@@ -171,7 +172,7 @@ templ SidebarNavigationScript() {
 					return true;
 				}
 
-				return /^\/list\/\d+$/.test(path);
+				return /^\/list\/\d+$/.test(path) || /^\/wrapped\/\d+$/.test(path);
 			}
 
 			function setSidebarSelectedPath(path) {

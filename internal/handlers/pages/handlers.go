@@ -101,6 +101,7 @@ func (h *Handlers) RegisterRoutes(r chi.Router) {
 		r.Get("/list/{id}", h.ListPage)
 		r.Get("/watchlist", h.Watchlist)
 		r.Get("/stats", h.StatsPage)
+		r.Get("/wrapped/{year}", h.WrappedPage)
 		r.Post("/logout", h.LogoutPost)
 		r.Get("/change-password", h.ChangePasswordPage)
 		r.Post("/change-password", h.ChangePasswordPost)
@@ -417,6 +418,28 @@ func (h *Handlers) StatsPage(w http.ResponseWriter, r *http.Request) {
 	renderContentPage(w, r, pages.Stats(stats, limit, pages.ParseStatsRankingState(r.URL.Query())))
 
 	log.Info("stats page served successfully")
+}
+
+func (h *Handlers) WrappedPage(w http.ResponseWriter, r *http.Request) {
+	year, err := strconv.Atoi(chi.URLParam(r, "year"))
+	if err != nil || year < 1 || year > 9999 {
+		http.Error(w, "Invalid Wrapped year", http.StatusBadRequest)
+		return
+	}
+
+	stats, err := h.watchedService.GetWrappedStats(r.Context(), year)
+	if err != nil {
+		log.Error("failed to retrieve Wrapped stats", "year", year, "error", err)
+		render500Error(w, r)
+		return
+	}
+
+	if stats.TotalWatches == 0 {
+		renderContentPage(w, r, pages.WrappedEmpty(year))
+		return
+	}
+
+	renderContentPage(w, r, pages.Wrapped(stats, r.URL.Query().Get("play") == "1"))
 }
 
 func (h *Handlers) LoginPage(w http.ResponseWriter, r *http.Request) {

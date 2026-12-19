@@ -2685,7 +2685,6 @@ type GetStudioStatsRow struct {
 	AverageRating   float64
 }
 
-// Watched stats.
 func (q *Queries) GetStudioStats(ctx context.Context, userID *int64) ([]GetStudioStatsRow, error) {
 	rows, err := q.db.QueryContext(ctx, getStudioStats, userID)
 	if err != nil {
@@ -3743,6 +3742,353 @@ func (q *Queries) GetWeekdayDistribution(ctx context.Context, userID *int64) ([]
 	for rows.Next() {
 		var i GetWeekdayDistributionRow
 		if err := rows.Scan(&i.WeekdayIndex, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getWrappedActors = `-- name: GetWrappedActors :many
+SELECT
+    person.id,
+    person.name,
+    person.profile_path,
+    person.gender,
+    COUNT(DISTINCT watched.id) AS watch_count
+FROM
+    watched
+    JOIN "cast" ON watched.movie_id = "cast".movie_id
+    JOIN person ON "cast".person_id = person.id
+WHERE
+    watched.user_id = ?
+    AND watched.watched_date >= ?
+    AND watched.watched_date < ?
+GROUP BY
+    person.id,
+    person.name,
+    person.profile_path,
+    person.gender
+ORDER BY
+    watch_count DESC,
+    person.name ASC,
+    person.id ASC
+`
+
+type GetWrappedActorsParams struct {
+	UserID        *int64
+	WatchedDate   date.Date
+	WatchedDate_2 date.Date
+}
+
+type GetWrappedActorsRow struct {
+	ID          int64
+	Name        string
+	ProfilePath string
+	Gender      int64
+	WatchCount  int64
+}
+
+func (q *Queries) GetWrappedActors(ctx context.Context, arg GetWrappedActorsParams) ([]GetWrappedActorsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getWrappedActors, arg.UserID, arg.WatchedDate, arg.WatchedDate_2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetWrappedActorsRow
+	for rows.Next() {
+		var i GetWrappedActorsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ProfilePath,
+			&i.Gender,
+			&i.WatchCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getWrappedDirectors = `-- name: GetWrappedDirectors :many
+SELECT
+    person.id,
+    person.name,
+    person.profile_path,
+    COUNT(DISTINCT watched.id) AS watch_count
+FROM
+    watched
+    JOIN crew ON watched.movie_id = crew.movie_id
+    JOIN person ON crew.person_id = person.id
+WHERE
+    watched.user_id = ?
+    AND watched.watched_date >= ?
+    AND watched.watched_date < ?
+    AND crew.job = 'Director'
+GROUP BY
+    person.id,
+    person.name,
+    person.profile_path
+ORDER BY
+    watch_count DESC,
+    person.name ASC,
+    person.id ASC
+`
+
+type GetWrappedDirectorsParams struct {
+	UserID        *int64
+	WatchedDate   date.Date
+	WatchedDate_2 date.Date
+}
+
+type GetWrappedDirectorsRow struct {
+	ID          int64
+	Name        string
+	ProfilePath string
+	WatchCount  int64
+}
+
+func (q *Queries) GetWrappedDirectors(ctx context.Context, arg GetWrappedDirectorsParams) ([]GetWrappedDirectorsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getWrappedDirectors, arg.UserID, arg.WatchedDate, arg.WatchedDate_2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetWrappedDirectorsRow
+	for rows.Next() {
+		var i GetWrappedDirectorsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ProfilePath,
+			&i.WatchCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getWrappedGenres = `-- name: GetWrappedGenres :many
+SELECT
+    genre.name,
+    COUNT(*) AS count
+FROM
+    watched
+    JOIN genre_movie ON genre_movie.movie_id = watched.movie_id
+    JOIN genre ON genre.id = genre_movie.genre_id
+WHERE
+    watched.user_id = ?
+    AND watched.watched_date >= ?
+    AND watched.watched_date < ?
+GROUP BY
+    genre.id,
+    genre.name
+ORDER BY
+    count DESC,
+    genre.name ASC
+`
+
+type GetWrappedGenresParams struct {
+	UserID        *int64
+	WatchedDate   date.Date
+	WatchedDate_2 date.Date
+}
+
+type GetWrappedGenresRow struct {
+	Name  string
+	Count int64
+}
+
+func (q *Queries) GetWrappedGenres(ctx context.Context, arg GetWrappedGenresParams) ([]GetWrappedGenresRow, error) {
+	rows, err := q.db.QueryContext(ctx, getWrappedGenres, arg.UserID, arg.WatchedDate, arg.WatchedDate_2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetWrappedGenresRow
+	for rows.Next() {
+		var i GetWrappedGenresRow
+		if err := rows.Scan(&i.Name, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getWrappedMoviePeople = `-- name: GetWrappedMoviePeople :many
+WITH watched_movies AS (
+    SELECT
+        DISTINCT movie_id
+    FROM
+        watched
+    WHERE
+        user_id = ?
+        AND watched_date >= ?
+        AND watched_date < ?
+)
+SELECT
+    "cast".movie_id,
+    "cast".person_id,
+    'actor' AS role
+FROM
+    "cast"
+    JOIN watched_movies ON watched_movies.movie_id = "cast".movie_id
+UNION
+SELECT
+    crew.movie_id,
+    crew.person_id,
+    'director' AS role
+FROM
+    crew
+    JOIN watched_movies ON watched_movies.movie_id = crew.movie_id
+WHERE
+    crew.job = 'Director'
+`
+
+type GetWrappedMoviePeopleParams struct {
+	UserID        *int64
+	WatchedDate   date.Date
+	WatchedDate_2 date.Date
+}
+
+type GetWrappedMoviePeopleRow struct {
+	MovieID  int64
+	PersonID int64
+	Role     string
+}
+
+func (q *Queries) GetWrappedMoviePeople(ctx context.Context, arg GetWrappedMoviePeopleParams) ([]GetWrappedMoviePeopleRow, error) {
+	rows, err := q.db.QueryContext(ctx, getWrappedMoviePeople, arg.UserID, arg.WatchedDate, arg.WatchedDate_2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetWrappedMoviePeopleRow
+	for rows.Next() {
+		var i GetWrappedMoviePeopleRow
+		if err := rows.Scan(&i.MovieID, &i.PersonID, &i.Role); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getWrappedWatches = `-- name: GetWrappedWatches :many
+SELECT
+    movie.id AS movie_id,
+    movie.title,
+    movie.poster_path,
+    watched.watched_date,
+    movie.runtime AS runtime_minutes,
+    movie.release_date,
+    movie.original_language,
+    CAST(movie.vote_average / 2.0 AS REAL) AS tmdb_rating,
+    movie.vote_count,
+    watched.rating,
+    watched.watched_in_theater,
+    EXISTS (
+        SELECT
+            1
+        FROM
+            watched AS previous
+        WHERE
+            previous.user_id = watched.user_id
+            AND previous.movie_id = watched.movie_id
+            AND previous.watched_date < watched.watched_date
+    ) AS previously_seen
+FROM
+    watched
+    JOIN movie ON watched.movie_id = movie.id
+WHERE
+    watched.user_id = ?
+    AND watched.watched_date >= ?
+    AND watched.watched_date < ?
+ORDER BY
+    watched.watched_date,
+    watched.id
+`
+
+type GetWrappedWatchesParams struct {
+	UserID        *int64
+	WatchedDate   date.Date
+	WatchedDate_2 date.Date
+}
+
+type GetWrappedWatchesRow struct {
+	MovieID          int64
+	Title            string
+	PosterPath       string
+	WatchedDate      date.Date
+	RuntimeMinutes   int64
+	ReleaseDate      date.Date
+	OriginalLanguage string
+	TmdbRating       float64
+	VoteCount        int64
+	Rating           *float64
+	WatchedInTheater bool
+	PreviouslySeen   bool
+}
+
+// Watched stats.
+func (q *Queries) GetWrappedWatches(ctx context.Context, arg GetWrappedWatchesParams) ([]GetWrappedWatchesRow, error) {
+	rows, err := q.db.QueryContext(ctx, getWrappedWatches, arg.UserID, arg.WatchedDate, arg.WatchedDate_2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetWrappedWatchesRow
+	for rows.Next() {
+		var i GetWrappedWatchesRow
+		if err := rows.Scan(
+			&i.MovieID,
+			&i.Title,
+			&i.PosterPath,
+			&i.WatchedDate,
+			&i.RuntimeMinutes,
+			&i.ReleaseDate,
+			&i.OriginalLanguage,
+			&i.TmdbRating,
+			&i.VoteCount,
+			&i.Rating,
+			&i.WatchedInTheater,
+			&i.PreviouslySeen,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

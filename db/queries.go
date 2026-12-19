@@ -1489,6 +1489,115 @@ func (d *SqliteDB) GetTotalWatchedStats(ctx context.Context, userID int64) (*mod
 	}, nil
 }
 
+func (d *SqliteDB) GetWrappedWatches(ctx context.Context, userID int64, startDate, endDate time.Time) ([]models.WrappedWatch, error) {
+	rows, err := d.queries.GetWrappedWatches(ctx, sqlc.GetWrappedWatchesParams{
+		UserID:        &userID,
+		WatchedDate:   date.New(startDate),
+		WatchedDate_2: date.New(endDate),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("get wrapped watches: %w", err)
+	}
+
+	result := make([]models.WrappedWatch, len(rows))
+	for i, row := range rows {
+		var releaseDate *time.Time
+		if !row.ReleaseDate.IsZero() {
+			releaseDate = &row.ReleaseDate.Time
+		}
+		result[i] = models.WrappedWatch{
+			MovieID:          row.MovieID,
+			Title:            row.Title,
+			PosterPath:       row.PosterPath,
+			WatchedDate:      row.WatchedDate.Time,
+			RuntimeMinutes:   row.RuntimeMinutes,
+			ReleaseDate:      releaseDate,
+			OriginalLanguage: row.OriginalLanguage,
+			TMDBRating:       row.TmdbRating,
+			TMDBVoteCount:    row.VoteCount,
+			Rating:           row.Rating,
+			InTheaters:       row.WatchedInTheater,
+			PreviouslySeen:   row.PreviouslySeen,
+		}
+	}
+	return result, nil
+}
+
+func (d *SqliteDB) GetWrappedGenres(ctx context.Context, userID int64, startDate, endDate time.Time) ([]models.GenreCount, error) {
+	rows, err := d.queries.GetWrappedGenres(ctx, sqlc.GetWrappedGenresParams{
+		UserID:        &userID,
+		WatchedDate:   date.New(startDate),
+		WatchedDate_2: date.New(endDate),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("get wrapped genres: %w", err)
+	}
+	result := make([]models.GenreCount, len(rows))
+	for i, row := range rows {
+		result[i] = models.GenreCount{Name: row.Name, Count: row.Count}
+	}
+	return result, nil
+}
+
+func (d *SqliteDB) GetWrappedMoviePeople(ctx context.Context, userID int64, startDate, endDate time.Time) ([]models.WrappedMoviePerson, error) {
+	rows, err := d.queries.GetWrappedMoviePeople(ctx, sqlc.GetWrappedMoviePeopleParams{
+		UserID:        &userID,
+		WatchedDate:   date.New(startDate),
+		WatchedDate_2: date.New(endDate),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("get wrapped movie people: %w", err)
+	}
+	result := make([]models.WrappedMoviePerson, len(rows))
+	for i, row := range rows {
+		result[i] = models.WrappedMoviePerson{MovieID: row.MovieID, PersonID: row.PersonID, Role: row.Role}
+	}
+	return result, nil
+}
+
+func (d *SqliteDB) GetWrappedActors(ctx context.Context, userID int64, startDate, endDate time.Time) ([]models.TopActor, error) {
+	rows, err := d.queries.GetWrappedActors(ctx, sqlc.GetWrappedActorsParams{
+		UserID:        &userID,
+		WatchedDate:   date.New(startDate),
+		WatchedDate_2: date.New(endDate),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("get wrapped actors: %w", err)
+	}
+	result := make([]models.TopActor, len(rows))
+	for i, row := range rows {
+		result[i] = models.TopActor{
+			ID:          row.ID,
+			Name:        row.Name,
+			ProfilePath: row.ProfilePath,
+			Gender:      row.Gender,
+			WatchCount:  row.WatchCount,
+		}
+	}
+	return result, nil
+}
+
+func (d *SqliteDB) GetWrappedDirectors(ctx context.Context, userID int64, startDate, endDate time.Time) ([]models.TopCrewMember, error) {
+	rows, err := d.queries.GetWrappedDirectors(ctx, sqlc.GetWrappedDirectorsParams{
+		UserID:        &userID,
+		WatchedDate:   date.New(startDate),
+		WatchedDate_2: date.New(endDate),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("get wrapped directors: %w", err)
+	}
+	result := make([]models.TopCrewMember, len(rows))
+	for i, row := range rows {
+		result[i] = models.TopCrewMember{
+			ID:          row.ID,
+			Name:        row.Name,
+			ProfilePath: row.ProfilePath,
+			WatchCount:  row.WatchCount,
+		}
+	}
+	return result, nil
+}
+
 func (d *SqliteDB) GetRewatchStats(ctx context.Context, userID int64) (*models.RewatchStats, error) {
 	log.Debug("getting rewatch stats")
 

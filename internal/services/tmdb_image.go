@@ -158,7 +158,7 @@ func (s *TMDBImageService) GetCachedImage(ctx context.Context, size, imagePath s
 
 	s.log.Debug("TMDB image cache miss", "size", normalizedSize, "imagePath", normalizedPath)
 
-	result, err, _ := s.group.Do(cachePath, func() (any, error) {
+	resultCh := s.group.DoChan(cachePath, func() (any, error) {
 		fresh, freshErr := isTMDBImageCacheFresh(cachePath, s.cacheTTL)
 		if freshErr == nil && fresh {
 			return cachePath, nil
@@ -169,13 +169,19 @@ func (s *TMDBImageService) GetCachedImage(ctx context.Context, size, imagePath s
 
 		return s.refreshCachedImage(ctx, normalizedSize, normalizedPath, cachePath)
 	})
-	if err != nil {
-		return "", err
+	var result singleflight.Result
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case result = <-resultCh:
+	}
+	if result.Err != nil {
+		return "", result.Err
 	}
 
-	resolvedPath, ok := result.(string)
+	resolvedPath, ok := result.Val.(string)
 	if !ok {
-		return "", fmt.Errorf("unexpected TMDB image cache result type %T", result)
+		return "", fmt.Errorf("unexpected TMDB image cache result type %T", result.Val)
 	}
 
 	return resolvedPath, nil

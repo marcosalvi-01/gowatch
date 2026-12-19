@@ -2,8 +2,12 @@
 package static
 
 import (
+	"bytes"
 	"embed"
+	"image"
+	"image/png"
 	"net/http"
+	"sync"
 
 	"github.com/marcosalvi-01/gowatch/logging"
 
@@ -26,6 +30,18 @@ func NewHandlers() *Handlers {
 
 //go:embed static/*
 var staticFiles embed.FS
+
+var gowatchIcon = sync.OnceValues(func() (image.Image, error) {
+	data, err := staticFiles.ReadFile("static/icon-192.png")
+	if err != nil {
+		return nil, err
+	}
+	return png.Decode(bytes.NewReader(data))
+})
+
+func GowatchIcon() (image.Image, error) {
+	return gowatchIcon()
+}
 
 func (h *Handlers) RegisterRoutes(r chi.Router) {
 	log.Debug("registering static file routes")
