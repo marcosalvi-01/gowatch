@@ -160,7 +160,7 @@ templ wrappedStory(stats *models.WrappedStats) {
 		<nav aria-label="Story navigation">
 			@button.Button(button.Props{
 				Variant:    button.VariantGhost,
-				Class:      "fixed left-0.5 top-1/2 z-10 size-11 -translate-y-1/2 rounded-full bg-background/90 sm:left-3",
+				Class:      "fixed left-0.5 top-1/2 z-10 size-11 -translate-y-1/2 active:!-translate-y-1/2 rounded-full bg-background/90 sm:left-3",
 				Attributes: templ.Attributes{"data-wrapped-prev": "", "title": "Back"},
 			}) {
 				@icon.ChevronLeft(icon.Props{Class: "size-5"})
@@ -168,7 +168,7 @@ templ wrappedStory(stats *models.WrappedStats) {
 			}
 			@button.Button(button.Props{
 				Variant:    button.VariantGhost,
-				Class:      "fixed right-0.5 top-1/2 z-10 size-11 -translate-y-1/2 rounded-full bg-background/90 sm:right-3",
+				Class:      "fixed right-0.5 top-1/2 z-10 size-11 -translate-y-1/2 active:!-translate-y-1/2 rounded-full bg-background/90 sm:right-3",
 				Attributes: templ.Attributes{"data-wrapped-next": ""},
 			}) {
 				<span class="sr-only" data-wrapped-next-label>Next</span>

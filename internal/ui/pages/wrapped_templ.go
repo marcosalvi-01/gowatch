@@ -611,7 +611,7 @@ func wrappedStory(stats *models.WrappedStats) templ.Component {
 		})
 		templ_7745c5c3_Err = button.Button(button.Props{
 			Variant:    button.VariantGhost,
-			Class:      "fixed left-0.5 top-1/2 z-10 size-11 -translate-y-1/2 rounded-full bg-background/90 sm:left-3",
+			Class:      "fixed left-0.5 top-1/2 z-10 size-11 -translate-y-1/2 active:!-translate-y-1/2 rounded-full bg-background/90 sm:left-3",
 			Attributes: templ.Attributes{"data-wrapped-prev": "", "title": "Back"},
 		}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var26), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
@@ -641,7 +641,7 @@ func wrappedStory(stats *models.WrappedStats) templ.Component {
 		})
 		templ_7745c5c3_Err = button.Button(button.Props{
 			Variant:    button.VariantGhost,
-			Class:      "fixed right-0.5 top-1/2 z-10 size-11 -translate-y-1/2 rounded-full bg-background/90 sm:right-3",
+			Class:      "fixed right-0.5 top-1/2 z-10 size-11 -translate-y-1/2 active:!-translate-y-1/2 rounded-full bg-background/90 sm:right-3",
 			Attributes: templ.Attributes{"data-wrapped-next": ""},
 		}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var27), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {

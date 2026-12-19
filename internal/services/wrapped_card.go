@@ -10,6 +10,7 @@ import (
 	_ "image/jpeg"
 	"image/png"
 	"io"
+	"math"
 	"os"
 	"strings"
 	"sync"
@@ -23,6 +24,7 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
+	"golang.org/x/image/vector"
 	_ "golang.org/x/image/webp"
 )
 
@@ -390,11 +392,29 @@ func (c *wrappedCardCanvas) person(label, name, path, detail string, y int) {
 func (c *wrappedCardCanvas) stars(score float64, x, y int) {
 	score = min(5, max(0, score))
 	for star := range 5 {
-		value := wrappedCardSurface
-		if float64(star) < score {
-			value = wrappedCardText
+		rasterizer := vector.NewRasterizer(40, 40)
+		for point := range 10 {
+			angle := -math.Pi/2 + float64(point)*math.Pi/5
+			radius := 8.0
+			if point%2 == 0 {
+				radius = 19
+			}
+			px := float32(20 + math.Cos(angle)*radius)
+			py := float32(20 + math.Sin(angle)*radius)
+			if point == 0 {
+				rasterizer.MoveTo(px, py)
+			} else {
+				rasterizer.LineTo(px, py)
+			}
 		}
-		c.text("★", x+star*48, y+30, 40, true, value)
+		rasterizer.ClosePath()
+		bounds := image.Rect(x+star*48, y, x+star*48+40, y+40)
+		rasterizer.Draw(c.image, bounds, image.NewUniform(wrappedCardSurface), image.Point{})
+		fraction := min(1, max(0, score-float64(star)))
+		if fraction > 0 {
+			fill := image.Rect(bounds.Min.X, bounds.Min.Y, bounds.Min.X+int(math.Round(40*fraction)), bounds.Max.Y)
+			rasterizer.Draw(c.image, fill, image.NewUniform(wrappedCardText), image.Point{})
+		}
 	}
 	c.text(fmt.Sprintf("%.1f/5", score), x+260, y+30, 28, false, wrappedCardMuted)
 }
